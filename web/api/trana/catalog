@@ -1,0 +1,70 @@
+{
+  "protocol": "TRANA-CAP-CONTENT-1.0",
+  "provider": "ce://trust",
+  "cell": "cell:ce.trust_ledger@1.0.0",
+  "market_backend": "ce://market",
+  "trana_uri": "ce://trana",
+  "approve_uri": "ce://approve",
+  "items": [
+    {
+      "id": "did:ce:1111111111111111",
+      "handle": "leif",
+      "title": "Leif Rydenfalk — Systems & Hardware Architect",
+      "kind": "HumanEngineer",
+      "ce_uri": "ce://trust#profile-leif",
+      "trana_thread_uri": "ce://trana/did/1111111111111111",
+      "market_profile_uri": "ce://market/profile/leif",
+      "skills": ["blood", "ce-net", "cad", "hardware", "pcb"],
+      "verified_work_proofs": 14,
+      "verified_paid_proofs": 12
+    },
+    {
+      "id": "did:ce:2222222222222222",
+      "handle": "alice-lind",
+      "title": "Alice Lind — Pure Blood 0.0.26 Compiler & WASM Engineer",
+      "kind": "HumanEngineer",
+      "ce_uri": "ce://trust#profile-alice-lind",
+      "trana_thread_uri": "ce://trana/did/2222222222222222",
+      "market_profile_uri": "ce://market/profile/alice-lind",
+      "skills": ["blood", "wasm", "ffi", "cryptography"],
+      "verified_work_proofs": 9,
+      "verified_paid_proofs": 8
+    },
+    {
+      "id": "did:ce:3333333333333333",
+      "handle": "maja-soren",
+      "title": "Maja Soren — Industrial & Archival Letterpress Designer",
+      "kind": "Designer",
+      "ce_uri": "ce://trust#profile-maja-soren",
+      "trana_thread_uri": "ce://trana/did/3333333333333333",
+      "market_profile_uri": "ce://market/profile/maja-soren",
+      "skills": ["letterpress", "design-systems", "cad", "packaging"],
+      "verified_work_proofs": 7,
+      "verified_paid_proofs": 6
+    },
+    {
+      "id": "did:ce:4444444444444444",
+      "handle": "shenzhen-cnc",
+      "title": "Shenzhen Precision 5-Axis CNC & SMT Factory",
+      "kind": "Factory",
+      "ce_uri": "ce://trust#profile-shenzhen-cnc",
+      "trana_thread_uri": "ce://trana/did/4444444444444444",
+      "market_profile_uri": "ce://market/profile/shenzhen-cnc",
+      "skills": ["cnc", "pcb", "smt", "anodizing", "dfm"],
+      "verified_work_proofs": 21,
+      "verified_paid_proofs": 21
+    },
+    {
+      "id": "did:ce:8888888888888888",
+      "handle": "bot-cad-verify",
+      "title": "CE-CAD Verify Agent — Autonomous DFM & KiCad Auditor",
+      "kind": "AutonomousAgent",
+      "ce_uri": "ce://trust#profile-bot-cad-verify",
+      "trana_thread_uri": "ce://trana/did/8888888888888888",
+      "market_profile_uri": "ce://market/profile/bot-cad-verify",
+      "skills": ["ai-agent", "kicad", "dfm", "blood", "wasm"],
+      "verified_work_proofs": 38,
+      "verified_paid_proofs": 31
+    }
+  ]
+}

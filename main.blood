@@ -1,0 +1,261 @@
+namespace ce_trust_ledger
+
+@derive(std.Json)
+priv struct HealthResp {
+    pub ok: bool,
+    pub cell: str,
+    pub version: str,
+    pub standard: str,
+    pub protocol: str,
+    pub canonical_uri: str,
+    pub market_backend: str,
+    pub trana_fabric: str,
+    pub approve_uri: str,
+    pub passkey_locks: Vec<str>,
+}
+
+@derive(std.Json)
+priv struct SelfCheckResp {
+    pub ok: bool,
+    pub cell: str,
+    pub standard: str,
+    pub leif_did: str,
+    pub alice_did: str,
+    pub factory_did: str,
+    pub receipt_cid: str,
+    pub redacted_amount: str,
+    pub hop1_paid_score: u64,
+    pub hop2_network_score: u64,
+    pub sybil_score: u64,
+    pub sybil_isolated: bool,
+    pub self_endorse_blocked: str,
+    pub untrusted_direct_grant_blocked: str,
+    pub chain_auth_cid: str,
+    pub chain_escalation_blocked: str,
+    pub post_revoke_grant_blocked: str,
+    pub post_revoke_vouch_score: u64,
+    pub post_revoke_identity_score: u64,
+    pub pay_lock_blocked: str,
+    pub sign_legal_blocked: str,
+    pub external_send_blocked: str,
+    pub friend_scoped_cid: str,
+}
+
+@derive(std.Json)
+priv struct ErrResp {
+    pub ok: bool,
+    pub error: str,
+    pub detail: str,
+}
+
+priv fn emit(s: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out(s)?
+    std.sys.Stdio.write_out("\n")?
+}
+
+priv fn run_health() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let resp = HealthResp {
+        ok: true,
+        cell: TRUST_LEDGER_CELL_ID.clone(),
+        version: TRUST_LEDGER_VERSION.clone(),
+        standard: TRUST_LEDGER_STANDARD.clone(),
+        protocol: TRUST_LEDGER_PROTOCOL.clone(),
+        canonical_uri: TRUST_CANONICAL_URI.clone(),
+        market_backend: MARKET_BACKEND_URI.clone(),
+        trana_fabric: TRANA_FABRIC_URI.clone(),
+        approve_uri: APPROVE_URI.clone(),
+        passkey_locks: ["Pay", "SignLegal", "PermanentDelete", "ExternalSend"],
+    }
+    emit(std.json.encode(resp))?
+    0
+}
+
+priv fn run_self_check() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let st = new_trust_ledger_state()
+    let now_s: u64 = 1798591000
+    let pk_leif = "1111111111111111111111111111111111111111111111111111111111111111"
+    let pk_alice = "2222222222222222222222222222222222222222222222222222222222222222"
+    let pk_factory = "4444444444444444444444444444444444444444444444444444444444444444"
+    let pk_stranger = "5555555555555555555555555555555555555555555555555555555555555555"
+    let pk_miniapp = "6666666666666666666666666666666666666666666666666666666666666666"
+    let pk_temp = "7777777777777777777777777777777777777777777777777777777777777777"
+    let sig_c = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    let sig_w = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+    let res = try {
+        let leif = register_identity(mut st, "leif", "Leif", IdentityKind.HumanEngineer, pk_leif, ["blood", "ce-net"], "Founder", now_s)?
+        let alice = register_identity(mut st, "alice", "Alice", IdentityKind.HumanEngineer, pk_alice, ["blood", "wasm"], "Systems engineer", now_s)?
+        let factory = register_identity(mut st, "shenzhen-cnc", "Shenzhen CNC", IdentityKind.Factory, pk_factory, ["cnc"], "5-axis CNC", now_s)?
+        let stranger = register_identity(mut st, "sybil-boss", "Sybil Boss", IdentityKind.AutonomousAgent, pk_stranger, ["bot"], "Unbacked ring", now_s)?
+        let miniapp = register_identity(mut st, "open-hire", "Open Hire MiniApp", IdentityKind.Organization, pk_miniapp, ["miniapp"], "Third-party app", now_s)?
+        let temp_peer = register_identity(mut st, "temp-peer", "Temp Peer", IdentityKind.Designer, pk_temp, ["ui"], "Temp verification peer", now_s)?
+
+        let _v1 = issue_vouch(mut st, leif.did, alice.did, 95, VouchRelation.DirectFriend, "Core engineer", "ce://trana/thread/v1", now_s)?
+        let v_temp = issue_vouch(mut st, leif.did, temp_peer.did, 80, VouchRelation.Collaborated, "Temp vouch", "ce://trana/thread/vtemp", now_s)?
+        let wp1 = record_work_proof(
+            mut st,
+            WorkProofInput {
+                client_did: leif.did.clone(),
+                worker_did: alice.did.clone(),
+                deliverable_cid: "b3:0123456789abcdef0123456789abcdef",
+                market_escrow_ref: "escrow:ce-market-101",
+                market_backend: "ce://market",
+                client_sig_hex: sig_c.clone(),
+                worker_sig_hex: sig_w.clone(),
+                paid_proof: true,
+                verified_paid_tier: PaidTier.Tier1kTo10k,
+                amount_usd_cents: 450000,
+                disclosure: AmountDisclosure.RedactedTierOnly,
+                summary: "Pure Blood 0.0.26 trust engine",
+                trana_thread_uri: "ce://trana/thread/wp-101",
+                now_s: now_s,
+            },
+        )?
+        let _wp2 = record_work_proof(
+            mut st,
+            WorkProofInput {
+                client_did: alice.did.clone(),
+                worker_did: factory.did.clone(),
+                deliverable_cid: "b3:fedcba9876543210fedcba9876543210",
+                market_escrow_ref: "escrow:ce-market-102",
+                market_backend: "ce://market",
+                client_sig_hex: sig_c.clone(),
+                worker_sig_hex: sig_w.clone(),
+                paid_proof: true,
+                verified_paid_tier: PaidTier.Tier1kTo10k,
+                amount_usd_cents: 320000,
+                disclosure: AmountDisclosure.RedactedTierOnly,
+                summary: "CNC prototype enclosures",
+                trana_thread_uri: "ce://trana/thread/wp-102",
+                now_s: now_s,
+            },
+        )?
+
+        let root_g = issue_root_trust_grant(mut st, leif.did, "app:open-hire", miniapp.did, ["ce://trust", "ce://market"], [TrustCapRight.TrustRead, TrustCapRight.MarketEscrowStage], sig_c, 3600, now_s)?
+        let child_g = delegate_attenuated_grant(
+            mut st,
+            DelegateGrantInput {
+                parent_grant_id: root_g.grant_id.clone(),
+                caller_did: miniapp.did.clone(),
+                child_app_id: "app:open-hire-widget",
+                child_subject_did: alice.did.clone(),
+                allowed_uris: ["ce://trust"],
+                rights: [TrustCapRight.TrustRead],
+                ed25519_sig_hex: sig_w.clone(),
+                ttl_s: 900,
+                now_s: now_s + 5,
+            },
+        )?
+        let chain_ok = authorize_chained_call(st, child_g.grant_id, "ce://trust", TrustCapRight.TrustRead, now_s + 10)?
+        let esc_err = try { authorize_chained_call(st, child_g.grant_id, "ce://market", TrustCapRight.MarketEscrowStage, now_s + 10)? }
+        let esc_str = if esc_err is .Err(e) { error_name(e) } else { "UNEXPECTED_ALLOW" }
+
+        let s_alice = compute_personalized_trust(st, leif.did, alice.did)?
+        let s_factory = compute_personalized_trust(st, leif.did, factory.did)?
+        let s_stranger = compute_personalized_trust(st, leif.did, stranger.did)?
+        let friend_dec = evaluate_sharing_policy(st, leif.did, alice.did, ShareAction.ScopedDirectGrant)?
+
+        // Wire revocation paths into self-check
+        revoke_trust_grant(mut st, root_g.grant_id, leif.did)?
+        let rev_g_err = try { authorize_chained_call(st, child_g.grant_id, "ce://trust", TrustCapRight.TrustRead, now_s + 12)? }
+        let rev_g_str = if rev_g_err is .Err(e) { error_name(e) } else { "UNEXPECTED_ALLOW" }
+
+        revoke_vouch(mut st, v_temp.vouch_id, leif.did)?
+        let s_temp_v = compute_personalized_trust(st, leif.did, temp_peer.did)?
+        revoke_identity(mut st, temp_peer.did)?
+        let s_temp_id = compute_personalized_trust(st, leif.did, temp_peer.did)?
+
+        let self_err = try {
+            record_work_proof(
+                mut st,
+                WorkProofInput {
+                    client_did: stranger.did.clone(),
+                    worker_did: stranger.did.clone(),
+                    deliverable_cid: "b3:0123456789abcdef0123456789abcdef",
+                    market_escrow_ref: "escrow:self",
+                    market_backend: "ce://market",
+                    client_sig_hex: sig_c.clone(),
+                    worker_sig_hex: sig_w.clone(),
+                    paid_proof: true,
+                    verified_paid_tier: PaidTier.Tier10kPlus,
+                    amount_usd_cents: 1000000,
+                    disclosure: AmountDisclosure.RedactedTierOnly,
+                    summary: "Forged self receipt",
+                    trana_thread_uri: "ce://trana/thread/self",
+                    now_s: now_s,
+                },
+            )?
+        }
+        let self_str = if self_err is .Err(e) { error_name(e) } else { "UNEXPECTED_ALLOW" }
+
+        let untrusted_err = try { evaluate_sharing_policy(st, leif.did, stranger.did, ShareAction.ScopedDirectGrant)? }
+        let untrusted_str = if untrusted_err is .Err(e) { error_name(e) } else { "UNEXPECTED_ALLOW" }
+
+        let pay_err = try { authorize_chained_call(st, child_g.grant_id, "ce://trust", TrustCapRight.PaySettlement, now_s + 10)? }
+        let pay_str = if pay_err is .Err(e) { error_name(e) } else { "UNEXPECTED_ALLOW" }
+
+        let legal_err = try { evaluate_sharing_policy(st, leif.did, alice.did, ShareAction.SignLegalContract)? }
+        let legal_str = if legal_err is .Err(e) { error_name(e) } else { "UNEXPECTED_ALLOW" }
+
+        let send_err = try { evaluate_sharing_policy(st, leif.did, alice.did, ShareAction.ExternalSendMessage)? }
+        let send_str = if send_err is .Err(e) { error_name(e) } else { "UNEXPECTED_ALLOW" }
+
+        SelfCheckResp {
+            ok: true,
+            cell: TRUST_LEDGER_CELL_ID.clone(),
+            standard: TRUST_LEDGER_STANDARD.clone(),
+            leif_did: leif.did,
+            alice_did: alice.did,
+            factory_did: factory.did,
+            receipt_cid: wp1.receipt_cid,
+            redacted_amount: wp1.public_amount_display,
+            hop1_paid_score: s_alice.total_score,
+            hop2_network_score: s_factory.total_score,
+            sybil_score: s_stranger.total_score,
+            sybil_isolated: s_stranger.sybil_isolated,
+            self_endorse_blocked: self_str,
+            untrusted_direct_grant_blocked: untrusted_str,
+            chain_auth_cid: chain_ok.decision_cid,
+            chain_escalation_blocked: esc_str,
+            post_revoke_grant_blocked: rev_g_str,
+            post_revoke_vouch_score: s_temp_v.total_score,
+            post_revoke_identity_score: s_temp_id.total_score,
+            pay_lock_blocked: pay_str,
+            sign_legal_blocked: legal_str,
+            external_send_blocked: send_str,
+            friend_scoped_cid: friend_dec.decision_cid,
+        }
+    }
+
+    if res is .Ok(r) {
+        emit(std.json.encode(r))?
+        0
+    } else if res is .Err(e) {
+        emit(std.json.encode(ErrResp { ok: false, error: error_name(e), detail: "self-check failed" }))?
+        1
+    } else {
+        1
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let res = try {
+            if args.len() == 0 {
+                run_health()?
+            } else if args[0] == "health" {
+                run_health()?
+            } else if args[0] == "self-check" {
+                run_self_check()?
+            } else {
+                emit(std.json.encode(ErrResp { ok: false, error: "UnknownCommand", detail: "use health | self-check" }))?
+                2
+            }
+        }
+        match res {
+            .Ok(code) => code,
+            .Err(_) => 1,
+        }
+    }
+}

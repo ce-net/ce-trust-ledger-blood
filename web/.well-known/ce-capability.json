@@ -1,0 +1,48 @@
+{
+  "protocol": "TRANA-CAP-CONTENT-1.0",
+  "standard": "CE-TRUST-LEDGER-1.0",
+  "cell": "cell:ce.trust_ledger@1.0.0",
+  "id": "ce.trust_ledger",
+  "name": "trust",
+  "version": "1.0.0",
+  "kind": "trana.content.provider@1",
+  "ce_uri": "ce://trust",
+  "market_backend": "ce://market",
+  "trana_uri": "ce://trana",
+  "trana_sdk_uri": "ce://trana-sdk",
+  "approve_uri": "ce://approve",
+  "approve_mobile_fallback": "https://apps.ce-net.com/approve",
+  "description": "CE-Net Canonical Public Trust Identity (did:ce:<pub16>), Co-Signed BLAKE3 Work-Proof Ledger, Personalized Who-You-Know & Who-You-Pay Web of Trust, Friends-vs-Foes Sharing Policy, Ed25519 Attenuated Auth Chaining, and Open LinkedIn People & Agent Scout.",
+  "tabs": [
+    "people-scout",
+    "trust-graph",
+    "work-proof-ledger",
+    "policy-auth-chain",
+    "embed-widget"
+  ],
+  "capabilities": [
+    "trana.content:read",
+    "net.scale:app:trust",
+    "ce.trust_ledger:register",
+    "ce.trust_ledger:work_proof",
+    "ce.trust_ledger:vouch",
+    "ce.trust_ledger:score",
+    "ce.trust_ledger:policy",
+    "ce.trust_ledger:delegate",
+    "ce.trust_ledger:authorize"
+  ],
+  "embed_elements": [
+    "ce-trust-badge",
+    "ce-trana-thread",
+    "ce-market-embed",
+    "ce-agent-talk"
+  ],
+  "passkey_locks": [
+    "Pay",
+    "SignLegal",
+    "PermanentDelete",
+    "ExternalSend"
+  ],
+  "catalog_path": "/api/trana/catalog",
+  "license": "MIT OR Apache-2.0"
+}

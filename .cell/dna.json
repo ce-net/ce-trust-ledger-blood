@@ -1,0 +1,14 @@
+{
+  "cell": "cell:ce.trust_ledger@1.0.0",
+  "name": "ce-trust-ledger-blood",
+  "version": "1.0.0",
+  "protocol": "TRANA-CAP-CONTENT-1.0",
+  "standard": "CE-TRUST-LEDGER-1.0",
+  "market_backend": "ce://market",
+  "trana_uri": "ce://trana",
+  "uris": ["ce://trust"],
+  "tabs": ["trust-identity", "work-proof-ledger", "who-you-know-pay", "people-scout", "auth-chain"],
+  "passkey_locks": ["Pay", "SignLegal", "PermanentDelete", "ExternalSend"],
+  "approve_uri": "ce://approve",
+  "license": "MIT OR Apache-2.0"
+}

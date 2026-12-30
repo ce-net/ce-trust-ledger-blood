@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CE Trust — Public Trust Identity, Work-Proof Ledger & Open People Scout</title>
+  <meta name="description" content="One canonical CE-Net capability for Sovereign Public Trust Identity (did:ce), Co-Signed BLAKE3 Work-Proof Ledger, Who-You-Know & Who-You-Pay Web of Trust, Friends-vs-Foes Policy, Ed25519 Attenuated Auth Chaining, and Open LinkedIn People & Agent Scout.">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="stamp-ink-1" x="-12%" y="-25%" width="124%" height="150%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.055 0.085" numOctaves="2" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="stamp-ink-2" x="-12%" y="-25%" width="124%" height="150%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.055 0.085" numOctaves="2" seed="19" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="stamp-ink-3" x="-12%" y="-25%" width="124%" height="150%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.055 0.085" numOctaves="2" seed="31" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </svg>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand-chip" href="#top">
+        <span class="brand-mark">CE</span>
+        <span>CE TRUST</span>
+        <span class="uri-pill">ce://trust</span>
+      </a>
+      <nav class="topbar-controls" aria-label="Canonical CE-Net Controls">
+        <a class="btn btn--amber" href="ce://market">Open ce://market</a>
+        <a class="btn btn--jade" href="ce://trana">Open ce://trana</a>
+        <a class="btn btn--crimson" href="ce://approve">Passkey Vault (ce://approve)</a>
+        <a class="btn" href="https://apps.ce-net.com/approve" rel="noopener">Mobile Fallback</a>
+        <button class="btn" type="button" id="btn-export-json">Export Ledger JSON</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top" class="wrap">
+    <section class="hero">
+      <div class="telemetry-row">
+        <span>CELL: cell:ce.trust_ledger@1.0.0</span>
+        <span>ENGINE: PURE BLOOD 0.0.26</span>
+        <span>MARKET BACKEND: ce://market</span>
+        <span>SOCIAL FABRIC: ce://trana (TRANA-CAP-CONTENT-1.0)</span>
+        <span>PASSKEY LOCKS: Pay · SignLegal · PermanentDelete · ExternalSend</span>
+      </div>
+      <h1>
+        One Sovereign <mark class="stamp-mark">Trust Identity</mark>,
+        <mark class="stamp-mark stamp-mark--jade stamp-mark--s2">Work-Proof Ledger</mark> &amp;
+        <mark class="stamp-mark stamp-mark--crimson stamp-mark--s3">Open People Scout</mark>.
+      </h1>
+      <p class="hero-sub">
+        Our own open LinkedIn &amp; cryptographic reputation layer shared across every CE-Net app and mini-app.
+        Ranked strictly by <strong>Who You Know</strong> and <strong>Who You Pay</strong> (co-signed BLAKE3 work receipts settled via <code>ce://market</code>),
+        connected via <code>ce://trana</code> threads, Sybil-ring immune, and guarded by Ed25519 attenuated auth chains and hardware passkeys at <code>ce://approve</code>.
+      </p>
+      <div class="viewer-bar">
+        <label for="viewer-select">Active Trust Anchor (Viewer DID):</label>
+        <select id="viewer-select" class="select">
+          <option value="did:ce:1111111111111111">Leif Rydenfalk (did:ce:1111111111111111)</option>
+          <option value="did:ce:2222222222222222">Alice Lind (did:ce:2222222222222222)</option>
+          <option value="did:ce:5555555555555555">Unconnected Stranger (did:ce:5555555555555555)</option>
+        </select>
+        <span id="anchor-summary" class="did-mono">Personalized scores recompute live from your selected DID anchor.</span>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="CE Trust Sections">
+      <button class="tab-btn" role="tab" aria-selected="true" data-tab="people-scout">1. People &amp; Agent Scout</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="trust-graph">2. Who You Know / Pay Graph</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="work-proof-ledger">3. Work-Proof Ledger</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="policy-auth-chain">4. Friends-vs-Foes &amp; Auth Chaining</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="embed-widget">5. 3-Line Mini-App Embed</button>
+    </nav>
+
+    <!-- TAB 1: PEOPLE & AGENT SCOUT -->
+    <section id="tab-people-scout" class="panel is-active">
+      <div class="filters">
+        <input id="scout-q" class="input" type="search" aria-label="Search people, factories, agents, skills, or DID" placeholder="Search skills (blood, wasm, cnc, pcb, cad, ai-agent), handle, or did:ce:...">
+        <select id="scout-kind" class="select" aria-label="Filter by identity kind">
+          <option value="ALL">All Kinds (Humans + Factories + Agents)</option>
+          <option value="HumanEngineer">Human Engineers</option>
+          <option value="Designer">Designers</option>
+          <option value="Factory">Factories &amp; Suppliers</option>
+          <option value="AutonomousAgent">Autonomous AI Agents</option>
+        </select>
+        <select id="scout-hop" class="select" aria-label="Filter by trust hop">
+          <option value="ALL">All Trust Hops (incl. Sybil Audit)</option>
+          <option value="TRUSTED">Trusted Only (Hop 1 &amp; Hop 2)</option>
+          <option value="PAID">Verified Paid Work Proof Only</option>
+        </select>
+      </div>
+      <div id="scout-grid" class="grid"></div>
+    </section>
+
+    <!-- TAB 2: WHO YOU KNOW & WHO YOU PAY GRAPH -->
+    <section id="tab-trust-graph" class="panel">
+      <div class="split">
+        <div class="box">
+          <h2>Personalized "Who You Know" &amp; "Who You Pay" Graph</h2>
+          <p class="did-mono">Amber solid = Verified Paid Settlement (ce://market, highest weight) · Jade dashed = Direct Vouch · Crimson ring = 100-Bot Sybil Cluster (Score 0)</p>
+          <div class="svg-wrap" id="trust-svg-host"></div>
+        </div>
+        <div class="box" id="node-inspector">
+          <h3>Trust Node Inspector</h3>
+          <p class="did-mono">Click any node in the graph or a profile card to inspect its exact Hop-1/Hop-2 path and BLAKE3 score receipt.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CRYPTOGRAPHIC WORK-PROOF LEDGER -->
+    <section id="tab-work-proof-ledger" class="panel">
+      <div class="box">
+        <div class="card-head">
+          <div>
+            <h2>Co-Signed BLAKE3 Work-Proof Ledger (<code>WorkProofReceipt</code>)</h2>
+            <p class="did-mono">Every receipt requires distinct client + worker Ed25519 co-signatures, BLAKE3 deliverable CID, and single backend <code>ce://market</code>. Private amounts stay redacted (<code>VerifiedPaidTier</code> only) unless explicitly consented.</p>
+          </div>
+          <button class="btn btn--crimson" type="button" id="btn-test-self-endorse">Test Forged Self-Endorsement</button>
+        </div>
+        <div id="self-endorse-result" class="path-box" style="margin:0.75rem 0;">Fail-closed gate ready: click to simulate <code>client_did == worker_did</code> attack.</div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Receipt &amp; CID</th>
+                <th>Client -&gt; Worker</th>
+                <th>Deliverable &amp; Escrow</th>
+                <th>Payment Proof (Privacy Guard)</th>
+                <th>Trana Thread</th>
+              </tr>
+            </thead>
+            <tbody id="receipt-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: FRIENDS VS FOES & ED25519 ATTENUATED AUTH CHAINING -->
+    <section id="tab-policy-auth-chain" class="panel">
+      <div class="split">
+        <div class="box">
+          <h2>Friends vs Foes Safe Sharing Policy</h2>
+          <p class="did-mono">Friends (Hop 1-2) may receive scoped attenuated grants. Untrusted strangers/foes are strictly restricted to zero-trust <code>ce://market</code> escrow &amp; read-only capabilities (<code>EscrowRequiredForUntrusted</code>). Raw access is NEVER allowed.</p>
+          <div class="filters">
+            <select id="policy-peer" class="select" aria-label="Select peer DID for sharing policy"></select>
+            <select id="policy-action" class="select" aria-label="Select capability action to evaluate">
+              <option value="ScopedDirectGrant">ScopedDirectGrant (Direct Workspace Cap)</option>
+              <option value="EscrowBountyHire">EscrowBountyHire (ce://market Milestone Escrow)</option>
+              <option value="OpenTranaThread">OpenTranaThread (ce://trana Thread)</option>
+              <option value="ReadPublicProfile">ReadPublicProfile (Read-Only DID)</option>
+              <option value="RawUnscopedAccess">RawUnscopedAccess (Always Forbidden)</option>
+              <option value="PaySettlement">PaySettlement (Passkey Lock -> ce://approve)</option>
+              <option value="SignLegalContract">SignLegalContract (Passkey Lock -> ce://approve)</option>
+              <option value="ExternalSendMessage">ExternalSendMessage (Passkey Lock -> ce://approve)</option>
+            </select>
+            <button class="btn btn--amber" type="button" id="btn-eval-policy">Evaluate Gate</button>
+          </div>
+          <pre id="policy-out"></pre>
+        </div>
+
+        <div class="box">
+          <h2>Ed25519 Attenuated Auth Chaining Proof</h2>
+          <p class="did-mono">Verifies <code>Caller -&gt; Third-Party MiniApp -&gt; Attenuated Grant -&gt; ce://trust &amp; ce://market</code> with strict monotonic attenuation, instant parent revocation cascade, and hardware passkey enforcement.</p>
+          <div class="badge-row" style="margin-bottom:0.75rem;">
+            <button class="btn btn--jade" type="button" data-chain-test="allow-trust">1. Valid Call -> ce://trust</button>
+            <button class="btn btn--jade" type="button" data-chain-test="allow-market">2. Valid Stage -> ce://market</button>
+            <button class="btn btn--crimson" type="button" data-chain-test="escalate">3. Widen Scope (EscalationDenied)</button>
+            <button class="btn btn--crimson" type="button" data-chain-test="pay">4. Call Pay (PasskeyRequiredPay)</button>
+            <button class="btn btn--crimson" type="button" data-chain-test="revoke">5. Revoke Root (Cascade)</button>
+          </div>
+          <pre id="chain-out"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: 3-LINE MINI-APP EMBED WIDGET -->
+    <section id="tab-embed-widget" class="panel">
+      <div class="split">
+        <div class="box">
+          <h2>3-Line Third-Party Mini-App Trust Badge Embed</h2>
+          <p class="did-mono">Drop into any CE-Net mini-app or external site alongside <code>ce://trana-sdk</code> (<code>ce-trana-connect.js</code>) to compose trust badges, threads, marketplace escrow, and agent chat on one shared identity.</p>
+          <div class="filters">
+            <select id="embed-did" class="select" aria-label="Select DID for trust badge embed"></select>
+            <button class="btn btn--amber" type="button" id="btn-copy-embed">Copy 3-Line Snippet</button>
+          </div>
+          <pre id="embed-code"></pre>
+          <h3>Full Open-WeChat Mini-App Composition (4 Unified Elements)</h3>
+          <pre id="embed-combo"></pre>
+        </div>
+        <div class="box">
+          <h2>Live <code>&lt;ce-trust-badge&gt;</code> Preview</h2>
+          <p class="did-mono">Rendered by the native custom element registered on this page:</p>
+          <div id="badge-preview-host" style="margin-top:0.85rem;"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    CE-Net Canonical Trust &amp; People Scout (<code>ce://trust</code>) · Pure Blood <code>0.0.26</code> Core <code>cell:ce.trust_ledger@1.0.0</code> · Single Shared Market Backend <code>ce://market</code> · Threads <code>ce://trana</code> · Passkey Vault <code>ce://approve</code> · Dual-Licensed MIT OR Apache-2.0.
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js"></script>
+</body>
+</html>

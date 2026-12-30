@@ -1,0 +1,1204 @@
+namespace ce_trust_ledger
+
+pub const TRUST_LEDGER_VERSION: str = "1.0.0"
+pub const TRUST_LEDGER_SCHEMA: str = "ce.trust_ledger.state@1"
+pub const TRUST_LEDGER_STANDARD: str = "CE-TRUST-LEDGER-1.0"
+pub const TRUST_LEDGER_PROTOCOL: str = "TRANA-CAP-CONTENT-1.0"
+pub const TRUST_LEDGER_CELL_ID: str = "cell:ce.trust_ledger@1.0.0"
+pub const TRUST_CANONICAL_URI: str = "ce://trust"
+pub const MARKET_BACKEND_URI: str = "ce://market"
+pub const TRANA_FABRIC_URI: str = "ce://trana"
+pub const APPROVE_URI: str = "ce://approve"
+pub const MAX_TRUST_HOPS: u64 = 2
+pub const MAX_TRUST_SCORE: u64 = 1000
+pub const MAX_DELEGATION_DEPTH: u64 = 5
+
+@derive(std.Json, Eq, Copy)
+pub enum TrustError {
+    InvalidInput,
+    InvalidPubkey,
+    InvalidCid,
+    InvalidSignature,
+    InvalidMarketBackend,
+    DuplicateIdentity,
+    IdentityNotFound,
+    IdentityRevoked,
+    SelfEndorsementDenied,
+    ForgedCoSignature,
+    VouchNotFound,
+    GrantNotFound,
+    RevokedGrant,
+    ExpiredGrant,
+    EscalationDenied,
+    MaxDepthExceeded,
+    UnauthorizedAction,
+    EscrowRequiredForUntrusted,
+    RawAccessForbidden,
+    LoopbackForbidden,
+    SecretRejected,
+    PasskeyRequiredPay,
+    PasskeyRequiredSignLegal,
+    PasskeyRequiredPermanentDelete,
+    PasskeyRequiredExternalSend,
+}
+
+@derive(std.Json, Eq, Copy)
+pub enum IdentityKind {
+    HumanEngineer,
+    Designer,
+    Factory,
+    AutonomousAgent,
+    Organization,
+}
+
+@derive(std.Json, Eq, Copy)
+pub enum PaidTier {
+    Unpaid,
+    MicroUnder100,
+    Tier100To1k,
+    Tier1kTo10k,
+    Tier10kPlus,
+}
+
+@derive(std.Json, Eq, Copy)
+pub enum VouchRelation {
+    Collaborated,
+    DirectFriend,
+    PeerReviewed,
+    Employer,
+    AgentOperator,
+}
+
+@derive(std.Json, Eq, Copy)
+pub enum ShareAction {
+    ReadPublicProfile,
+    OpenTranaThread,
+    ScopedDirectGrant,
+    EscrowBountyHire,
+    RawUnscopedAccess,
+    PaySettlement,
+    SignLegalContract,
+    ExternalSendMessage,
+    PermanentDeleteData,
+}
+
+@derive(std.Json, Eq, Copy)
+pub enum SharingPolicyTier {
+    FriendScopedGrant,
+    ZeroTrustEscrowOnly,
+    PublicReadOnly,
+}
+
+@derive(std.Json, Eq, Copy)
+pub enum TrustCapRight {
+    TrustRead,
+    WorkProofVerify,
+    TalentScout,
+    TranaThreadOpen,
+    MarketEscrowStage,
+    TrustVouchWrite,
+    PaySettlement,
+}
+
+@derive(std.Json, Eq, Copy)
+pub enum AmountDisclosure {
+    RedactedTierOnly,
+    ConsentedPublicUsd,
+}
+
+@derive(std.Json)
+pub struct WorkProofInput {
+    pub client_did: str,
+    pub worker_did: str,
+    pub deliverable_cid: str,
+    pub market_escrow_ref: str,
+    pub market_backend: str,
+    pub client_sig_hex: str,
+    pub worker_sig_hex: str,
+    pub paid_proof: bool,
+    pub verified_paid_tier: PaidTier,
+    pub amount_usd_cents: u64,
+    pub disclosure: AmountDisclosure,
+    pub summary: str,
+    pub trana_thread_uri: str,
+    pub now_s: u64,
+}
+
+@derive(std.Json)
+pub struct DelegateGrantInput {
+    pub parent_grant_id: str,
+    pub caller_did: str,
+    pub child_app_id: str,
+    pub child_subject_did: str,
+    pub allowed_uris: Vec<str>,
+    pub rights: Vec<TrustCapRight>,
+    pub ed25519_sig_hex: str,
+    pub ttl_s: u64,
+    pub now_s: u64,
+}
+
+@derive(std.Json)
+pub struct TrustIdentity {
+    pub did: str,
+    pub handle: str,
+    pub display_name: str,
+    pub kind: IdentityKind,
+    pub ed25519_pubkey_hex: str,
+    pub skills: Vec<str>,
+    pub bio: str,
+    pub profile_capabilities: Vec<str>,
+    pub trana_thread_uri: str,
+    pub market_profile_uri: str,
+    pub registered_at_s: u64,
+    pub revoked: bool,
+    pub identity_cid: str,
+}
+
+@derive(std.Json)
+pub struct WorkProofReceipt {
+    pub receipt_id: str,
+    pub client_did: str,
+    pub worker_did: str,
+    pub deliverable_cid: str,
+    pub market_escrow_ref: str,
+    pub market_backend: str,
+    pub client_sig_hex: str,
+    pub worker_sig_hex: str,
+    pub paid_proof: bool,
+    pub verified_paid_tier: PaidTier,
+    pub amount_public_consent: bool,
+    pub public_amount_display: str,
+    pub summary: str,
+    pub trana_thread_uri: str,
+    pub recorded_at_s: u64,
+    pub receipt_cid: str,
+}
+
+@derive(std.Json)
+pub struct VouchEdge {
+    pub vouch_id: str,
+    pub voucher_did: str,
+    pub subject_did: str,
+    pub weight: u64,
+    pub relation: VouchRelation,
+    pub note: str,
+    pub trana_thread_uri: str,
+    pub issued_at_s: u64,
+    pub revoked: bool,
+    pub vouch_cid: str,
+}
+
+@derive(std.Json)
+pub struct AttenuatedTrustGrant {
+    pub grant_id: str,
+    pub parent_grant_id: str,
+    pub issuer_did: str,
+    pub delegate_app_id: str,
+    pub subject_did: str,
+    pub allowed_uris: Vec<str>,
+    pub rights: Vec<TrustCapRight>,
+    pub depth: u64,
+    pub issued_at_s: u64,
+    pub expires_at_s: u64,
+    pub ed25519_sig_hex: str,
+    pub revoked: bool,
+    pub grant_cid: str,
+}
+
+@derive(std.Json)
+pub struct ChainedAuthReceipt {
+    pub allowed: bool,
+    pub grant_id: str,
+    pub delegate_app_id: str,
+    pub subject_did: str,
+    pub target_uri: str,
+    pub right_name: str,
+    pub chain_depth: u64,
+    pub chain_grant_ids: Vec<str>,
+    pub decision_cid: str,
+}
+
+@derive(std.Json)
+pub struct PersonalizedTrustScore {
+    pub viewer_did: str,
+    pub target_did: str,
+    pub trust_hop: u64,
+    pub direct_vouch_score: u64,
+    pub direct_paid_score: u64,
+    pub hop2_vouch_score: u64,
+    pub hop2_paid_score: u64,
+    pub total_score: u64,
+    pub verified_work_count: u64,
+    pub verified_paid_count: u64,
+    pub sybil_isolated: bool,
+    pub trust_paths: Vec<str>,
+    pub score_cid: str,
+}
+
+@derive(std.Json)
+pub struct SharingPolicyDecision {
+    pub allowed: bool,
+    pub owner_did: str,
+    pub peer_did: str,
+    pub action: str,
+    pub policy_tier: SharingPolicyTier,
+    pub trust_hop: u64,
+    pub trust_score: u64,
+    pub requires_escrow: bool,
+    pub market_backend: str,
+    pub approve_uri: str,
+    pub reason: str,
+    pub decision_cid: str,
+}
+
+@derive(std.Json)
+pub struct TrustLedgerState {
+    pub schema: str,
+    pub standard: str,
+    pub market_backend: str,
+    pub trana_uri: str,
+    pub identities: Vec<TrustIdentity>,
+    pub receipts: Vec<WorkProofReceipt>,
+    pub vouches: Vec<VouchEdge>,
+    pub grants: Vec<AttenuatedTrustGrant>,
+    pub next_seq: u64,
+}
+
+pub fn new_trust_ledger_state() -> TrustLedgerState {
+    TrustLedgerState {
+        schema: TRUST_LEDGER_SCHEMA.clone(),
+        standard: TRUST_LEDGER_STANDARD.clone(),
+        market_backend: MARKET_BACKEND_URI.clone(),
+        trana_uri: TRANA_FABRIC_URI.clone(),
+        identities: [],
+        receipts: [],
+        vouches: [],
+        grants: [],
+        next_seq: 1,
+    }
+}
+
+pub fn error_name(e: TrustError) -> str {
+    match e {
+        .InvalidInput => "InvalidInput",
+        .InvalidPubkey => "InvalidPubkey",
+        .InvalidCid => "InvalidCid",
+        .InvalidSignature => "InvalidSignature",
+        .InvalidMarketBackend => "InvalidMarketBackend",
+        .DuplicateIdentity => "DuplicateIdentity",
+        .IdentityNotFound => "IdentityNotFound",
+        .IdentityRevoked => "IdentityRevoked",
+        .SelfEndorsementDenied => "SelfEndorsementDenied",
+        .ForgedCoSignature => "ForgedCoSignature",
+        .VouchNotFound => "VouchNotFound",
+        .GrantNotFound => "GrantNotFound",
+        .RevokedGrant => "RevokedGrant",
+        .ExpiredGrant => "ExpiredGrant",
+        .EscalationDenied => "EscalationDenied",
+        .MaxDepthExceeded => "MaxDepthExceeded",
+        .UnauthorizedAction => "UnauthorizedAction",
+        .EscrowRequiredForUntrusted => "EscrowRequiredForUntrusted",
+        .RawAccessForbidden => "RawAccessForbidden",
+        .LoopbackForbidden => "LoopbackForbidden",
+        .SecretRejected => "SecretRejected",
+        .PasskeyRequiredPay => "PasskeyRequiredPay",
+        .PasskeyRequiredSignLegal => "PasskeyRequiredSignLegal",
+        .PasskeyRequiredPermanentDelete => "PasskeyRequiredPermanentDelete",
+        .PasskeyRequiredExternalSend => "PasskeyRequiredExternalSend",
+    }
+}
+
+pub fn paid_tier_label(t: PaidTier) -> str {
+    match t {
+        .Unpaid => "UnpaidWorkProof",
+        .MicroUnder100 => "VerifiedPaidTier:<$100",
+        .Tier100To1k => "VerifiedPaidTier:$100-$1k",
+        .Tier1kTo10k => "VerifiedPaidTier:$1k-$10k",
+        .Tier10kPlus => "VerifiedPaidTier:$10k+",
+    }
+}
+
+pub fn action_label(a: ShareAction) -> str {
+    match a {
+        .ReadPublicProfile => "ReadPublicProfile",
+        .OpenTranaThread => "OpenTranaThread",
+        .ScopedDirectGrant => "ScopedDirectGrant",
+        .EscrowBountyHire => "EscrowBountyHire",
+        .RawUnscopedAccess => "RawUnscopedAccess",
+        .PaySettlement => "PaySettlement",
+        .SignLegalContract => "SignLegalContract",
+        .ExternalSendMessage => "ExternalSendMessage",
+        .PermanentDeleteData => "PermanentDeleteData",
+    }
+}
+
+pub fn cap_right_label(r: TrustCapRight) -> str {
+    match r {
+        .TrustRead => "trust:read",
+        .WorkProofVerify => "work_proof:verify",
+        .TalentScout => "talent:scout",
+        .TranaThreadOpen => "trana.thread:open",
+        .MarketEscrowStage => "market.escrow:stage",
+        .TrustVouchWrite => "trust.vouch:write",
+        .PaySettlement => "market.pay:settle",
+    }
+}
+
+priv fn to_lower_ascii(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len())
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b >= 65 && b <= 90 {
+            out.push_byte(b + 32)
+        } else {
+            out.push_byte(b)
+        }
+    }
+    out.to_str() catch { std.Malformed { .. } => s.clone() }
+}
+
+priv fn hex_nibble(n: u8) -> u8 {
+    if n < 10 { 48 + n } else { 87 + n }
+}
+
+pub fn blake3_hex_str(s: str, num_bytes: u64) -> str {
+    let raw = std.bytes.of_str(s)
+    let digest = std.hash.blake3(raw.view_of())
+    let limit = if num_bytes > 32 { 32 } else { num_bytes }
+    let out = std.bytes.Bytes.with_capacity(limit * 2)
+    for i in 0..limit {
+        let b = digest[i]
+        out.push_byte(hex_nibble(b >> 4))
+        out.push_byte(hex_nibble(b & 15))
+    }
+    out.to_str() catch { std.Malformed { .. } => "0000000000000000" }
+}
+
+priv fn is_hex_byte(b: u8) -> bool {
+    (b >= 48 && b <= 57) || (b >= 97 && b <= 102) || (b >= 65 && b <= 70)
+}
+
+priv fn is_nonzero_hex(s: str, min_len: u64, max_len: u64) -> bool {
+    if s.len() < min_len || s.len() > max_len {
+        return false
+    }
+    let any_nonzero = false
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if !is_hex_byte(b) {
+            return false
+        }
+        if b != 48 {
+            any_nonzero = true
+        }
+    }
+    any_nonzero
+}
+
+priv fn is_valid_handle(h: str) -> bool {
+    if h.len() < 2 || h.len() > 48 {
+        return false
+    }
+    for i in 0..h.len() {
+        let b = h.byte(i)
+        let ok = (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 45 || b == 95
+        if !ok {
+            return false
+        }
+    }
+    true
+}
+
+priv fn contains_secret_pattern(text: str) -> bool {
+    let lo = to_lower_ascii(text)
+    if lo.contains("sk-proj-") || lo.contains("sk-ant-") || lo.contains("ghp_") || lo.contains("github_pat_") {
+        return true
+    }
+    if lo.contains("akia") || lo.contains("begin private key") || lo.contains("begin openssh private key") {
+        return true
+    }
+    if lo.contains("password=") || lo.contains("api_key=") || lo.contains("bearer ") || lo.contains("xoxb-") {
+        return true
+    }
+    false
+}
+
+priv fn contains_loopback(text: str) -> bool {
+    let lo = to_lower_ascii(text)
+    lo.contains("127.0.0.1") || lo.contains(":7780") || lo.contains("localhost") || lo.contains("0.0.0.0") || lo.contains("http://")
+}
+
+priv fn validate_clean_text(text: str) -> () fails { TrustError } {
+    if contains_secret_pattern(text) {
+        fail .SecretRejected
+    }
+    if contains_loopback(text) {
+        fail .LoopbackForbidden
+    }
+}
+
+priv fn validate_ce_uri(uri: str) -> () fails { TrustError } {
+    if contains_loopback(uri) {
+        fail .LoopbackForbidden
+    }
+    if contains_secret_pattern(uri) {
+        fail .SecretRejected
+    }
+    if !uri.starts_with("ce://") || uri.len() < 7 {
+        fail .InvalidInput
+    }
+}
+
+priv fn find_identity_index(st: TrustLedgerState, did: str) -> Option<u64> {
+    for i in 0..st.identities.len() {
+        if st.identities[i].did == did {
+            return .Some(i)
+        }
+    }
+    .None
+}
+
+priv fn find_grant_index(st: TrustLedgerState, grant_id: str) -> Option<u64> {
+    for i in 0..st.grants.len() {
+        if st.grants[i].grant_id == grant_id {
+            return .Some(i)
+        }
+    }
+    .None
+}
+
+priv fn ensure_active_identity(st: TrustLedgerState, did: str) -> u64 fails { TrustError } {
+    let .Some(idx) = find_identity_index(st, did) else {
+        fail .IdentityNotFound
+    }
+    if st.identities[idx].revoked {
+        fail .IdentityRevoked
+    }
+    idx
+}
+
+pub fn derive_did(ed25519_pubkey_hex: str) -> str fails { TrustError } {
+    if !is_nonzero_hex(ed25519_pubkey_hex, 64, 64) {
+        fail .InvalidPubkey
+    }
+    let lo = to_lower_ascii(ed25519_pubkey_hex)
+    let pub16 = lo[0..16].clone()
+    "did:ce:$pub16"
+}
+
+pub fn register_identity(
+    mut st: TrustLedgerState,
+    handle: str,
+    display_name: str,
+    kind: IdentityKind,
+    ed25519_pubkey_hex: str,
+    skills: Vec<str>,
+    bio: str,
+    now_s: u64,
+) -> TrustIdentity fails { TrustError } {
+    let h_lo = to_lower_ascii(handle.trim())
+    if !is_valid_handle(h_lo) || display_name.trim().is_empty() {
+        fail .InvalidInput
+    }
+    validate_clean_text(display_name)?
+    validate_clean_text(bio)?
+    let clean_skills: Vec<str> = []
+    for i in 0..skills.len() {
+        let sk = skills[i].trim()
+        if !sk.is_empty() {
+            validate_clean_text(sk)?
+            clean_skills.push(sk)
+        }
+    }
+    let did = derive_did(ed25519_pubkey_hex)?
+    let pub_lo = to_lower_ascii(ed25519_pubkey_hex)
+    for i in 0..st.identities.len() {
+        if st.identities[i].did == did || st.identities[i].ed25519_pubkey_hex == pub_lo || st.identities[i].handle == h_lo {
+            fail .DuplicateIdentity
+        }
+    }
+    let pub16 = pub_lo[0..16].clone()
+    let trana_uri = "ce://trana/did/$pub16"
+    let market_uri = "ce://market/profile/$h_lo"
+    let caps: Vec<str> = [
+        "trana.profile:read",
+        "market.work_proof:verify",
+        "trust.scout:discover",
+        "ce.trust_ledger:badge",
+    ]
+    let cid_pre = "id|$did|$h_lo|$pub_lo|$now_s"
+    let cid = "b3:${blake3_hex_str(cid_pre, 16)}"
+    let ident = TrustIdentity {
+        did: did,
+        handle: h_lo,
+        display_name: display_name.trim(),
+        kind: kind,
+        ed25519_pubkey_hex: pub_lo,
+        skills: clean_skills,
+        bio: bio.trim(),
+        profile_capabilities: caps,
+        trana_thread_uri: trana_uri,
+        market_profile_uri: market_uri,
+        registered_at_s: now_s,
+        revoked: false,
+        identity_cid: cid,
+    }
+    st.identities.push(ident.clone())
+    ident
+}
+
+pub fn revoke_identity(mut st: TrustLedgerState, did: str) -> () fails { TrustError } {
+    let .Some(idx) = find_identity_index(st, did) else {
+        fail .IdentityNotFound
+    }
+    st.identities[idx].revoked = true
+}
+
+priv fn format_usd_cents(cents: u64) -> str {
+    let dollars = cents / 100
+    let rem = cents % 100
+    let b = std.bytes.Bytes.with_capacity(32)
+    b.push_byte(36)
+    b.push_u64(dollars)
+    b.push_byte(46)
+    if rem < 10 {
+        b.push_byte(48)
+    }
+    b.push_u64(rem)
+    b.push_str(" USD (consented)")
+    b.to_str() catch { std.Malformed { .. } => "USD (consented)" }
+}
+
+pub fn record_work_proof(
+    mut st: TrustLedgerState,
+    input: WorkProofInput,
+) -> WorkProofReceipt fails { TrustError } {
+    if input.client_did == input.worker_did {
+        fail .SelfEndorsementDenied
+    }
+    let _c_idx = ensure_active_identity(st, input.client_did)?
+    let _w_idx = ensure_active_identity(st, input.worker_did)?
+
+    if input.market_backend != MARKET_BACKEND_URI {
+        fail .InvalidMarketBackend
+    }
+    if input.market_escrow_ref.trim().is_empty() || input.summary.trim().is_empty() {
+        fail .InvalidInput
+    }
+    validate_clean_text(input.market_escrow_ref)?
+    validate_clean_text(input.summary)?
+    validate_ce_uri(input.trana_thread_uri)?
+
+    if !input.deliverable_cid.starts_with("b3:") || input.deliverable_cid.len() < 19 {
+        fail .InvalidCid
+    }
+    let cid_hex = input.deliverable_cid[3..input.deliverable_cid.len()].clone()
+    if !is_nonzero_hex(cid_hex, 16, 64) {
+        fail .InvalidCid
+    }
+
+    if !is_nonzero_hex(input.client_sig_hex, 64, 128) || !is_nonzero_hex(input.worker_sig_hex, 64, 128) {
+        fail .InvalidSignature
+    }
+    let c_sig = to_lower_ascii(input.client_sig_hex)
+    let w_sig = to_lower_ascii(input.worker_sig_hex)
+    if c_sig == w_sig {
+        fail .ForgedCoSignature
+    }
+
+    let consented = input.disclosure == AmountDisclosure.ConsentedPublicUsd
+    let tier = if input.paid_proof { input.verified_paid_tier } else { PaidTier.Unpaid }
+    let amt_disp = if !input.paid_proof {
+        "UNPAID · VerifiedDeliverable"
+    } else if consented {
+        format_usd_cents(input.amount_usd_cents)
+    } else {
+        "REDACTED · ${paid_tier_label(tier)}"
+    }
+
+    let seq = st.next_seq
+    st.next_seq += 1
+    let paid_flag = if input.paid_proof { "paid" } else { "unpaid" }
+    let receipt_pre = "wp|$seq|${input.client_did}|${input.worker_did}|${input.deliverable_cid}|${input.market_escrow_ref}|$paid_flag|${input.now_s}"
+    let receipt_cid = "b3:${blake3_hex_str(receipt_pre, 16)}"
+    let receipt_id = "wp-${blake3_hex_str(receipt_pre, 6)}"
+    let rec = WorkProofReceipt {
+        receipt_id: receipt_id,
+        client_did: input.client_did.clone(),
+        worker_did: input.worker_did.clone(),
+        deliverable_cid: input.deliverable_cid.clone(),
+        market_escrow_ref: input.market_escrow_ref.trim(),
+        market_backend: input.market_backend.clone(),
+        client_sig_hex: c_sig,
+        worker_sig_hex: w_sig,
+        paid_proof: input.paid_proof,
+        verified_paid_tier: tier,
+        amount_public_consent: consented,
+        public_amount_display: amt_disp,
+        summary: input.summary.trim(),
+        trana_thread_uri: input.trana_thread_uri.clone(),
+        recorded_at_s: input.now_s,
+        receipt_cid: receipt_cid,
+    }
+    st.receipts.push(rec.clone())
+    rec
+}
+
+pub fn issue_vouch(
+    mut st: TrustLedgerState,
+    voucher_did: str,
+    subject_did: str,
+    weight: u64,
+    relation: VouchRelation,
+    note: str,
+    trana_thread_uri: str,
+    now_s: u64,
+) -> VouchEdge fails { TrustError } {
+    if voucher_did == subject_did {
+        fail .SelfEndorsementDenied
+    }
+    let _v_idx = ensure_active_identity(st, voucher_did)?
+    let _s_idx = ensure_active_identity(st, subject_did)?
+    if weight == 0 || weight > 100 {
+        fail .InvalidInput
+    }
+    validate_clean_text(note)?
+    validate_ce_uri(trana_thread_uri)?
+
+    let seq = st.next_seq
+    st.next_seq += 1
+    let pre = "vouch|$seq|$voucher_did|$subject_did|$weight|$now_s"
+    let cid = "b3:${blake3_hex_str(pre, 16)}"
+    let vid = "v-${blake3_hex_str(pre, 6)}"
+    let edge = VouchEdge {
+        vouch_id: vid,
+        voucher_did: voucher_did.clone(),
+        subject_did: subject_did.clone(),
+        weight: weight,
+        relation: relation,
+        note: note.trim(),
+        trana_thread_uri: trana_thread_uri.clone(),
+        issued_at_s: now_s,
+        revoked: false,
+        vouch_cid: cid,
+    }
+    st.vouches.push(edge.clone())
+    edge
+}
+
+pub fn revoke_vouch(mut st: TrustLedgerState, vouch_id: str, caller_did: str) -> () fails { TrustError } {
+    for i in 0..st.vouches.len() {
+        if st.vouches[i].vouch_id == vouch_id {
+            if st.vouches[i].voucher_did != caller_did {
+                fail .UnauthorizedAction
+            }
+            st.vouches[i].revoked = true
+            return
+        }
+    }
+    fail .VouchNotFound
+}
+
+priv fn vec_contains_str(xs: Vec<str>, needle: str) -> bool {
+    for i in 0..xs.len() {
+        if xs[i] == needle {
+            return true
+        }
+    }
+    false
+}
+
+priv fn vec_contains_right(xs: Vec<TrustCapRight>, needle: TrustCapRight) -> bool {
+    for i in 0..xs.len() {
+        if xs[i] == needle {
+            return true
+        }
+    }
+    false
+}
+
+priv fn validate_grant_inputs(
+    allowed_uris: Vec<str>,
+    rights: Vec<TrustCapRight>,
+    sig_hex: str,
+    ttl_s: u64,
+) -> () fails { TrustError } {
+    if allowed_uris.len() == 0 || rights.len() == 0 || ttl_s == 0 {
+        fail .InvalidInput
+    }
+    if !is_nonzero_hex(sig_hex, 64, 128) {
+        fail .InvalidSignature
+    }
+    for i in 0..allowed_uris.len() {
+        validate_ce_uri(allowed_uris[i])?
+    }
+    for i in 0..rights.len() {
+        if rights[i] == TrustCapRight.PaySettlement {
+            fail .PasskeyRequiredPay
+        }
+    }
+}
+
+pub fn issue_root_trust_grant(
+    mut st: TrustLedgerState,
+    issuer_did: str,
+    delegate_app_id: str,
+    subject_did: str,
+    allowed_uris: Vec<str>,
+    rights: Vec<TrustCapRight>,
+    ed25519_sig_hex: str,
+    ttl_s: u64,
+    now_s: u64,
+) -> AttenuatedTrustGrant fails { TrustError } {
+    let _i_idx = ensure_active_identity(st, issuer_did)?
+    let _s_idx = ensure_active_identity(st, subject_did)?
+    if delegate_app_id.trim().is_empty() {
+        fail .InvalidInput
+    }
+    validate_clean_text(delegate_app_id)?
+    validate_grant_inputs(allowed_uris, rights, ed25519_sig_hex, ttl_s)?
+
+    let seq = st.next_seq
+    st.next_seq += 1
+    let expires_at = now_s + ttl_s
+    let sig_lo = to_lower_ascii(ed25519_sig_hex)
+    let pre = "grant|root|$seq|$issuer_did|$delegate_app_id|$subject_did|$expires_at"
+    let gid = "tg-${blake3_hex_str(pre, 6)}"
+    let gcid = "b3:${blake3_hex_str(pre, 16)}"
+    let g = AttenuatedTrustGrant {
+        grant_id: gid,
+        parent_grant_id: "",
+        issuer_did: issuer_did.clone(),
+        delegate_app_id: delegate_app_id.trim(),
+        subject_did: subject_did.clone(),
+        allowed_uris: allowed_uris.clone(),
+        rights: rights.clone(),
+        depth: 0,
+        issued_at_s: now_s,
+        expires_at_s: expires_at,
+        ed25519_sig_hex: sig_lo,
+        revoked: false,
+        grant_cid: gcid,
+    }
+    st.grants.push(g.clone())
+    g
+}
+
+pub fn delegate_attenuated_grant(
+    mut st: TrustLedgerState,
+    input: DelegateGrantInput,
+) -> AttenuatedTrustGrant fails { TrustError } {
+    let .Some(p_idx) = find_grant_index(st, input.parent_grant_id) else {
+        fail .GrantNotFound
+    }
+    let parent = st.grants[p_idx].clone()
+    if parent.revoked {
+        fail .RevokedGrant
+    }
+    if input.now_s > parent.expires_at_s {
+        fail .ExpiredGrant
+    }
+    if parent.subject_did != input.caller_did {
+        fail .UnauthorizedAction
+    }
+    let _c_idx = ensure_active_identity(st, input.caller_did)?
+    let _s_idx = ensure_active_identity(st, input.child_subject_did)?
+    if input.child_app_id.trim().is_empty() {
+        fail .InvalidInput
+    }
+    validate_clean_text(input.child_app_id)?
+    validate_grant_inputs(input.allowed_uris, input.rights, input.ed25519_sig_hex, input.ttl_s)?
+
+    if parent.depth + 1 > MAX_DELEGATION_DEPTH {
+        fail .MaxDepthExceeded
+    }
+    let child_expires = input.now_s + input.ttl_s
+    if child_expires > parent.expires_at_s {
+        fail .EscalationDenied
+    }
+    for i in 0..input.allowed_uris.len() {
+        if !vec_contains_str(parent.allowed_uris, input.allowed_uris[i]) {
+            fail .EscalationDenied
+        }
+    }
+    for i in 0..input.rights.len() {
+        if !vec_contains_right(parent.rights, input.rights[i]) {
+            fail .EscalationDenied
+        }
+    }
+
+    let seq = st.next_seq
+    st.next_seq += 1
+    let sig_lo = to_lower_ascii(input.ed25519_sig_hex)
+    let child_depth = parent.depth + 1
+    let pre = "grant|child|$seq|${input.parent_grant_id}|${input.caller_did}|${input.child_app_id}|${input.child_subject_did}|$child_depth|$child_expires"
+    let gid = "tg-${blake3_hex_str(pre, 6)}"
+    let gcid = "b3:${blake3_hex_str(pre, 16)}"
+    let g = AttenuatedTrustGrant {
+        grant_id: gid,
+        parent_grant_id: input.parent_grant_id.clone(),
+        issuer_did: input.caller_did.clone(),
+        delegate_app_id: input.child_app_id.trim(),
+        subject_did: input.child_subject_did.clone(),
+        allowed_uris: input.allowed_uris.clone(),
+        rights: input.rights.clone(),
+        depth: child_depth,
+        issued_at_s: input.now_s,
+        expires_at_s: child_expires,
+        ed25519_sig_hex: sig_lo,
+        revoked: false,
+        grant_cid: gcid,
+    }
+    st.grants.push(g.clone())
+    g
+}
+
+pub fn revoke_trust_grant(mut st: TrustLedgerState, grant_id: str, caller_did: str) -> () fails { TrustError } {
+    let .Some(idx) = find_grant_index(st, grant_id) else {
+        fail .GrantNotFound
+    }
+    if st.grants[idx].issuer_did != caller_did && st.grants[idx].subject_did != caller_did {
+        fail .UnauthorizedAction
+    }
+    st.grants[idx].revoked = true
+}
+
+pub fn authorize_chained_call(
+    st: TrustLedgerState,
+    grant_id: str,
+    target_uri: str,
+    required_right: TrustCapRight,
+    now_s: u64,
+) -> ChainedAuthReceipt fails { TrustError } {
+    if required_right == TrustCapRight.PaySettlement {
+        fail .PasskeyRequiredPay
+    }
+    validate_ce_uri(target_uri)?
+
+    let .Some(leaf_idx) = find_grant_index(st, grant_id) else {
+        fail .GrantNotFound
+    }
+    let leaf = st.grants[leaf_idx].clone()
+
+    let chain_ids: Vec<str> = []
+    let cur_id = grant_id.clone()
+    let hops: u64 = 0
+    while !cur_id.is_empty() {
+        if hops > MAX_DELEGATION_DEPTH + 1 {
+            fail .MaxDepthExceeded
+        }
+        let .Some(idx) = find_grant_index(st, cur_id) else {
+            fail .GrantNotFound
+        }
+        let cur = st.grants[idx].clone()
+        if cur.revoked {
+            fail .RevokedGrant
+        }
+        if now_s > cur.expires_at_s {
+            fail .ExpiredGrant
+        }
+        if !is_identity_active(st, cur.issuer_did) || !is_identity_active(st, cur.subject_did) {
+            fail .IdentityRevoked
+        }
+        if !vec_contains_str(cur.allowed_uris, target_uri) {
+            fail .EscalationDenied
+        }
+        if !vec_contains_right(cur.rights, required_right) {
+            fail .EscalationDenied
+        }
+        chain_ids.push(cur.grant_id.clone())
+        cur_id = cur.parent_grant_id.clone()
+        hops += 1
+    }
+
+    let rname = cap_right_label(required_right)
+    let dec_pre = "auth|$grant_id|$target_uri|$rname|$hops|$now_s"
+    let dcid = "b3:${blake3_hex_str(dec_pre, 16)}"
+    ChainedAuthReceipt {
+        allowed: true,
+        grant_id: leaf.grant_id,
+        delegate_app_id: leaf.delegate_app_id,
+        subject_did: leaf.subject_did,
+        target_uri: target_uri.clone(),
+        right_name: rname,
+        chain_depth: leaf.depth,
+        chain_grant_ids: chain_ids,
+        decision_cid: dcid,
+    }
+}
+
+priv fn is_identity_active(st: TrustLedgerState, did: str) -> bool {
+    let .Some(idx) = find_identity_index(st, did) else {
+        return false
+    }
+    !st.identities[idx].revoked
+}
+
+priv fn paid_tier_bonus(t: PaidTier) -> u64 {
+    match t {
+        .Unpaid => 15,
+        .MicroUnder100 => 60,
+        .Tier100To1k => 110,
+        .Tier1kTo10k => 180,
+        .Tier10kPlus => 260,
+    }
+}
+
+priv fn clamp_u64(v: u64, hi: u64) -> u64 {
+    if v > hi { hi } else { v }
+}
+
+priv fn add_unique_path(mut paths: Vec<str>, entry: str) {
+    if paths.len() >= 12 {
+        return
+    }
+    for i in 0..paths.len() {
+        if paths[i] == entry {
+            return
+        }
+    }
+    paths.push(entry.clone())
+}
+
+pub fn compute_personalized_trust(
+    st: TrustLedgerState,
+    viewer_did: str,
+    target_did: str,
+) -> PersonalizedTrustScore fails { TrustError } {
+    let _v_idx = ensure_active_identity(st, viewer_did)?
+    let .Some(_t_idx) = find_identity_index(st, target_did) else {
+        fail .IdentityNotFound
+    }
+
+    if !is_identity_active(st, target_did) {
+        let rev_cid = "b3:${blake3_hex_str("score|revoked|$viewer_did|$target_did", 16)}"
+        return PersonalizedTrustScore {
+            viewer_did: viewer_did.clone(),
+            target_did: target_did.clone(),
+            trust_hop: 0,
+            direct_vouch_score: 0,
+            direct_paid_score: 0,
+            hop2_vouch_score: 0,
+            hop2_paid_score: 0,
+            total_score: 0,
+            verified_work_count: 0,
+            verified_paid_count: 0,
+            sybil_isolated: false,
+            trust_paths: [],
+            score_cid: rev_cid,
+        }
+    }
+
+    let work_count: u64 = 0
+    let paid_count: u64 = 0
+    for i in 0..st.receipts.len() {
+        let r = st.receipts[i]
+        if r.worker_did == target_did && is_identity_active(st, r.client_did) {
+            work_count += 1
+            if r.paid_proof {
+                paid_count += 1
+            }
+        }
+    }
+
+    let hop1_dids: Vec<str> = []
+    let hop1_strength: Vec<u64> = []
+    let direct_vouch_score: u64 = 0
+    let direct_paid_score: u64 = 0
+    let paths: Vec<str> = []
+
+    for i in 0..st.vouches.len() {
+        let e = st.vouches[i]
+        if !e.revoked && e.voucher_did == viewer_did && is_identity_active(st, e.subject_did) {
+            if e.subject_did == target_did {
+                let pts = clamp_u64(e.weight, 100)
+                direct_vouch_score = clamp_u64(direct_vouch_score + pts, 250)
+                add_unique_path(mut paths, "$viewer_did --[VOUCH:$pts]--> $target_did")
+            } else {
+                hop1_dids.push(e.subject_did.clone())
+                hop1_strength.push(clamp_u64(e.weight, 100))
+            }
+        }
+    }
+
+    for i in 0..st.receipts.len() {
+        let r = st.receipts[i]
+        if r.client_did == viewer_did && is_identity_active(st, r.worker_did) {
+            let bonus = paid_tier_bonus(r.verified_paid_tier)
+            if r.worker_did == target_did {
+                direct_paid_score = clamp_u64(direct_paid_score + bonus, 550)
+                add_unique_path(mut paths, "$viewer_did --[PAID:ce://market:${r.receipt_id}]--> $target_did")
+            } else if r.paid_proof {
+                hop1_dids.push(r.worker_did.clone())
+                hop1_strength.push(100)
+            }
+        } else if r.worker_did == viewer_did && r.paid_proof && is_identity_active(st, r.client_did) {
+            let bonus = paid_tier_bonus(r.verified_paid_tier) / 2
+            if r.client_did == target_did {
+                direct_paid_score = clamp_u64(direct_paid_score + bonus, 550)
+                add_unique_path(mut paths, "$target_did --[PAID_YOU:ce://market:${r.receipt_id}]--> $viewer_did")
+            } else {
+                hop1_dids.push(r.client_did.clone())
+                hop1_strength.push(80)
+            }
+        }
+    }
+
+    let hop2_vouch_score: u64 = 0
+    let hop2_paid_score: u64 = 0
+    for h in 0..hop1_dids.len() {
+        let mid = hop1_dids[h]
+        let mid_w = hop1_strength[h]
+        for i in 0..st.vouches.len() {
+            let e = st.vouches[i]
+            if !e.revoked && e.voucher_did == mid && e.subject_did == target_did {
+                let min_w = if mid_w < e.weight { mid_w } else { e.weight }
+                let atten = clamp_u64(min_w / 2, 50)
+                hop2_vouch_score = clamp_u64(hop2_vouch_score + atten, 150)
+                add_unique_path(mut paths, "$viewer_did --[H1]--> $mid --[VOUCH:${e.weight}]--> $target_did")
+            }
+        }
+        for i in 0..st.receipts.len() {
+            let r = st.receipts[i]
+            if r.client_did == mid && r.worker_did == target_did && r.paid_proof {
+                let paid_hop2 = clamp_u64((paid_tier_bonus(r.verified_paid_tier) * mid_w) / 200, 120)
+                hop2_paid_score = clamp_u64(hop2_paid_score + paid_hop2, 250)
+                add_unique_path(mut paths, "$viewer_did --[H1]--> $mid --[PAID:ce://market:${r.receipt_id}]--> $target_did")
+            }
+        }
+    }
+
+    let hop1_total = direct_vouch_score + direct_paid_score
+    let hop2_total = hop2_vouch_score + hop2_paid_score
+    let trust_hop: u64 = if hop1_total > 0 {
+        1
+    } else if hop2_total > 0 {
+        2
+    } else {
+        0
+    }
+    let total = clamp_u64(hop1_total + hop2_total, MAX_TRUST_SCORE)
+
+    let external_vouches: u64 = 0
+    for i in 0..st.vouches.len() {
+        let e = st.vouches[i]
+        if !e.revoked && e.subject_did == target_did {
+            external_vouches += 1
+        }
+    }
+    let sybil_isolated = trust_hop == 0 && (external_vouches > 0 || work_count > 0)
+
+    let score_pre = "score|$viewer_did|$target_did|$trust_hop|$total|$work_count|$paid_count"
+    let score_cid = "b3:${blake3_hex_str(score_pre, 16)}"
+
+    PersonalizedTrustScore {
+        viewer_did: viewer_did.clone(),
+        target_did: target_did.clone(),
+        trust_hop: trust_hop,
+        direct_vouch_score: direct_vouch_score,
+        direct_paid_score: direct_paid_score,
+        hop2_vouch_score: hop2_vouch_score,
+        hop2_paid_score: hop2_paid_score,
+        total_score: total,
+        verified_work_count: work_count,
+        verified_paid_count: paid_count,
+        sybil_isolated: sybil_isolated,
+        trust_paths: paths,
+        score_cid: score_cid,
+    }
+}
+
+pub fn evaluate_sharing_policy(
+    st: TrustLedgerState,
+    owner_did: str,
+    peer_did: str,
+    action: ShareAction,
+) -> SharingPolicyDecision fails { TrustError } {
+    match action {
+        .PaySettlement => fail .PasskeyRequiredPay,
+        .SignLegalContract => fail .PasskeyRequiredSignLegal,
+        .ExternalSendMessage => fail .PasskeyRequiredExternalSend,
+        .PermanentDeleteData => fail .PasskeyRequiredPermanentDelete,
+        .RawUnscopedAccess => fail .RawAccessForbidden,
+        _ => (),
+    }
+
+    let score = compute_personalized_trust(st, owner_did, peer_did)?
+    let act_name = action_label(action)
+    let is_trusted_friend = score.trust_hop > 0 && score.trust_hop <= MAX_TRUST_HOPS && score.total_score > 0
+
+    match action {
+        .ReadPublicProfile => {
+            let cid = "b3:${blake3_hex_str("pol|read|$owner_did|$peer_did|${score.trust_hop}", 16)}"
+            SharingPolicyDecision {
+                allowed: true,
+                owner_did: owner_did.clone(),
+                peer_did: peer_did.clone(),
+                action: act_name,
+                policy_tier: SharingPolicyTier.PublicReadOnly,
+                trust_hop: score.trust_hop,
+                trust_score: score.total_score,
+                requires_escrow: false,
+                market_backend: MARKET_BACKEND_URI.clone(),
+                approve_uri: APPROVE_URI.clone(),
+                reason: "Public DID profile & redacted work-proof badges are read-only safe",
+                decision_cid: cid,
+            }
+        }
+        .OpenTranaThread => {
+            let cid = "b3:${blake3_hex_str("pol|trana|$owner_did|$peer_did|${score.trust_hop}", 16)}"
+            SharingPolicyDecision {
+                allowed: true,
+                owner_did: owner_did.clone(),
+                peer_did: peer_did.clone(),
+                action: act_name,
+                policy_tier: if is_trusted_friend { SharingPolicyTier.FriendScopedGrant } else { SharingPolicyTier.PublicReadOnly },
+                trust_hop: score.trust_hop,
+                trust_score: score.total_score,
+                requires_escrow: !is_trusted_friend,
+                market_backend: MARKET_BACKEND_URI.clone(),
+                approve_uri: APPROVE_URI.clone(),
+                reason: "Attenuated ce://trana thread allowed; untrusted peers stay read-only/escrow-gated",
+                decision_cid: cid,
+            }
+        }
+        .EscrowBountyHire => {
+            let cid = "b3:${blake3_hex_str("pol|escrow|$owner_did|$peer_did|${score.trust_hop}", 16)}"
+            SharingPolicyDecision {
+                allowed: true,
+                owner_did: owner_did.clone(),
+                peer_did: peer_did.clone(),
+                action: act_name,
+                policy_tier: SharingPolicyTier.ZeroTrustEscrowOnly,
+                trust_hop: score.trust_hop,
+                trust_score: score.total_score,
+                requires_escrow: true,
+                market_backend: MARKET_BACKEND_URI.clone(),
+                approve_uri: APPROVE_URI.clone(),
+                reason: "Routed via ce://market milestone escrow; settlement Pay requires passkey at ce://approve",
+                decision_cid: cid,
+            }
+        }
+        .ScopedDirectGrant => {
+            if !is_trusted_friend {
+                fail .EscrowRequiredForUntrusted
+            }
+            let cid = "b3:${blake3_hex_str("pol|scoped|$owner_did|$peer_did|${score.trust_hop}|${score.total_score}", 16)}"
+            SharingPolicyDecision {
+                allowed: true,
+                owner_did: owner_did.clone(),
+                peer_did: peer_did.clone(),
+                action: act_name,
+                policy_tier: SharingPolicyTier.FriendScopedGrant,
+                trust_hop: score.trust_hop,
+                trust_score: score.total_score,
+                requires_escrow: false,
+                market_backend: MARKET_BACKEND_URI.clone(),
+                approve_uri: APPROVE_URI.clone(),
+                reason: "Trusted Hop-1/Hop-2 peer cleared for attenuated scoped capability grant",
+                decision_cid: cid,
+            }
+        }
+        _ => fail .RawAccessForbidden,
+    }
+}

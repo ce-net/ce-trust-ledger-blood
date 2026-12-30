@@ -1,0 +1,33 @@
+[cell]
+id = "cell:ce.trust_ledger@1.0.0"
+name = "ce-trust-ledger-blood"
+version = "1.0.0"
+license = "MIT OR Apache-2.0"
+engine = "pure-blood-0.0.26"
+protocol = "TRANA-CAP-CONTENT-1.0"
+standard = "CE-TRUST-LEDGER-1.0"
+uris = ["ce://trust"]
+market_backend = "ce://market"
+trana_fabric = "ce://trana"
+scope = "CE-SCOPE-20"
+required_caps = [
+  "net.scale:app:trust",
+  "ce.trust_ledger:register",
+  "ce.trust_ledger:work_proof",
+  "ce.trust_ledger:vouch",
+  "ce.trust_ledger:score",
+  "ce.trust_ledger:policy",
+  "ce.trust_ledger:delegate",
+  "ce.trust_ledger:authorize"
+]
+passkey_locks = ["Pay", "SignLegal", "PermanentDelete", "ExternalSend"]
+approve_uri = "ce://approve"
+
+[limits]
+max_trust_hops = 2
+max_trust_score = 1000
+max_delegation_depth = 5
+self_endorsement_forbidden = true
+sybil_ring_isolated = true
+loopback_forbidden = true
+raw_access_forbidden = true

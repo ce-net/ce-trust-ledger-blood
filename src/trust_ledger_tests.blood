@@ -1,0 +1,569 @@
+namespace ce_trust_ledger
+
+priv const PUB_LEIF: str = "1111111111111111111111111111111111111111111111111111111111111111"
+priv const PUB_ALICE: str = "2222222222222222222222222222222222222222222222222222222222222222"
+priv const PUB_BOB: str = "3333333333333333333333333333333333333333333333333333333333333333"
+priv const PUB_FACTORY: str = "4444444444444444444444444444444444444444444444444444444444444444"
+priv const PUB_STRANGER: str = "5555555555555555555555555555555555555555555555555555555555555555"
+priv const PUB_MINIAPP: str = "6666666666666666666666666666666666666666666666666666666666666666"
+priv const SIG_CLIENT_1: str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+priv const SIG_WORKER_1: str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+priv const SIG_CLIENT_2: str = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+priv const SIG_WORKER_2: str = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+priv const CID_DELIV_1: str = "b3:0123456789abcdef0123456789abcdef"
+priv const CID_DELIV_2: str = "b3:fedcba9876543210fedcba9876543210"
+priv const NOW_T: u64 = 1798591000
+
+priv fn hex_char_of(n: u64) -> str {
+    match n % 16 {
+        0 => "0",
+        1 => "1",
+        2 => "2",
+        3 => "3",
+        4 => "4",
+        5 => "5",
+        6 => "6",
+        7 => "7",
+        8 => "8",
+        9 => "9",
+        10 => "a",
+        11 => "b",
+        12 => "c",
+        13 => "d",
+        14 => "e",
+        _ => "f",
+    }
+}
+
+priv fn sybil_pubkey(idx: u64) -> str {
+    let a = hex_char_of(idx / 16)
+    let b = hex_char_of(idx % 16)
+    "99${a}${b}888888888888888888888888888888888888888888888888888888888888"
+}
+
+priv fn mk_wp(
+    client_did: str,
+    worker_did: str,
+    cid: str,
+    escrow_ref: str,
+    backend: str,
+    c_sig: str,
+    w_sig: str,
+    tier: PaidTier,
+    cents: u64,
+    disclosure: AmountDisclosure,
+    summary: str,
+    thread_uri: str,
+    now_s: u64,
+) -> WorkProofInput {
+    WorkProofInput {
+        client_did: client_did.clone(),
+        worker_did: worker_did.clone(),
+        deliverable_cid: cid.clone(),
+        market_escrow_ref: escrow_ref.clone(),
+        market_backend: backend.clone(),
+        client_sig_hex: c_sig.clone(),
+        worker_sig_hex: w_sig.clone(),
+        paid_proof: tier != PaidTier.Unpaid,
+        verified_paid_tier: tier,
+        amount_usd_cents: cents,
+        disclosure: disclosure,
+        summary: summary.clone(),
+        trana_thread_uri: thread_uri.clone(),
+        now_s: now_s,
+    }
+}
+
+test "01 deterministic did identity registration and pubkey validation" {
+    let st1 = new_trust_ledger_state()
+    let st2 = new_trust_ledger_state()
+    let id1 = register_identity(mut st1, "leif", "Leif Rydenfalk", IdentityKind.HumanEngineer, PUB_LEIF, ["blood", "cad", "ce-net"], "Founder & systems architect", NOW_T)?
+    let id2 = register_identity(mut st2, "leif", "Leif Rydenfalk", IdentityKind.HumanEngineer, PUB_LEIF, ["blood", "cad", "ce-net"], "Founder & systems architect", NOW_T)?
+    assert(id1.did == "did:ce:1111111111111111")
+    assert(id1.did == id2.did)
+    assert(id1.identity_cid == id2.identity_cid)
+    assert(id1.trana_thread_uri == "ce://trana/did/1111111111111111")
+    assert(id1.market_profile_uri == "ce://market/profile/leif")
+    assert(!id1.revoked)
+
+    let bad_short = try {
+        register_identity(mut st1, "short", "Short Key", IdentityKind.Designer, "abcd", ["ui"], "bio", NOW_T)?
+    }
+    if bad_short is .Err(e) {
+        assert(e == TrustError.InvalidPubkey)
+    } else {
+        assert(false)
+    }
+
+    let bad_zero = try {
+        register_identity(mut st1, "zero", "Zero Key", IdentityKind.Designer, "0000000000000000000000000000000000000000000000000000000000000000", ["ui"], "bio", NOW_T)?
+    }
+    if bad_zero is .Err(e) {
+        assert(e == TrustError.InvalidPubkey)
+    } else {
+        assert(false)
+    }
+}
+
+test "02 duplicate identity and secret or loopback uri fail closed" {
+    let st = new_trust_ledger_state()
+    let _id = register_identity(mut st, "alice", "Alice Lind", IdentityKind.HumanEngineer, PUB_ALICE, ["blood", "wasm"], "Pure Blood kernel engineer", NOW_T)?
+
+    let dup = try {
+        register_identity(mut st, "alice-clone", "Clone", IdentityKind.HumanEngineer, PUB_ALICE, ["blood"], "bio", NOW_T)?
+    }
+    if dup is .Err(e) {
+        assert(e == TrustError.DuplicateIdentity)
+    } else {
+        assert(false)
+    }
+
+    let secret_bio = try {
+        register_identity(mut st, "leaky", "Leaky Bot", IdentityKind.AutonomousAgent, PUB_BOB, ["ops"], "uses sk-proj-1234567890", NOW_T)?
+    }
+    if secret_bio is .Err(e) {
+        assert(e == TrustError.SecretRejected)
+    } else {
+        assert(false)
+    }
+
+    let loopback_bio = try {
+        register_identity(mut st, "loop", "Loop Bot", IdentityKind.AutonomousAgent, PUB_BOB, ["ops"], "hosted on 127.0.0.1:7780", NOW_T)?
+    }
+    if loopback_bio is .Err(e) {
+        assert(e == TrustError.LoopbackForbidden)
+    } else {
+        assert(false)
+    }
+}
+
+test "03 cosigned work proof receipt with blake3 cid and market backend enforcement" {
+    let st = new_trust_ledger_state()
+    let leif = register_identity(mut st, "leif", "Leif", IdentityKind.HumanEngineer, PUB_LEIF, ["ce-net"], "Founder", NOW_T)?
+    let alice = register_identity(mut st, "alice", "Alice", IdentityKind.HumanEngineer, PUB_ALICE, ["blood"], "Compiler engineer", NOW_T)?
+
+    let rec = record_work_proof(
+        mut st,
+        mk_wp(leif.did, alice.did, CID_DELIV_1, "escrow:ce-market-0042", "ce://market", SIG_CLIENT_1, SIG_WORKER_1, PaidTier.Tier1kTo10k, 450000, AmountDisclosure.RedactedTierOnly, "Delivered zero-alloc Blood 0.0.26 WASM renderer module", "ce://trana/thread/wp-0042", NOW_T),
+    )?
+    assert(rec.paid_proof)
+    assert(rec.market_backend == "ce://market")
+    assert(rec.receipt_cid.starts_with("b3:"))
+
+    let bad_mkt = try {
+        record_work_proof(
+            mut st,
+            mk_wp(leif.did, alice.did, CID_DELIV_1, "escrow:silo-99", "ce://fake-silo-market", SIG_CLIENT_1, SIG_WORKER_1, PaidTier.Tier100To1k, 50000, AmountDisclosure.RedactedTierOnly, "Siloed market attempt", "ce://trana/thread/silo", NOW_T),
+        )?
+    }
+    if bad_mkt is .Err(e) {
+        assert(e == TrustError.InvalidMarketBackend)
+    } else {
+        assert(false)
+    }
+}
+
+test "04 forged self endorsement receipt and self vouch fail closed" {
+    let st = new_trust_ledger_state()
+    let bob = register_identity(mut st, "bob", "Bob", IdentityKind.HumanEngineer, PUB_BOB, ["rust"], "Engineer", NOW_T)?
+
+    let self_wp = try {
+        record_work_proof(
+            mut st,
+            mk_wp(bob.did, bob.did, CID_DELIV_1, "escrow:self-fake", "ce://market", SIG_CLIENT_1, SIG_WORKER_1, PaidTier.Tier10kPlus, 999900, AmountDisclosure.RedactedTierOnly, "Self-issued fake work receipt", "ce://trana/thread/self", NOW_T),
+        )?
+    }
+    if self_wp is .Err(e) {
+        assert(e == TrustError.SelfEndorsementDenied)
+    } else {
+        assert(false)
+    }
+
+    let self_v = try {
+        issue_vouch(mut st, bob.did, bob.did, 100, VouchRelation.DirectFriend, "I vouch for myself", "ce://trana/thread/self", NOW_T)?
+    }
+    if self_v is .Err(e) {
+        assert(e == TrustError.SelfEndorsementDenied)
+    } else {
+        assert(false)
+    }
+}
+
+test "05 forged duplicate cosignature and invalid cid fail closed" {
+    let st = new_trust_ledger_state()
+    let leif = register_identity(mut st, "leif", "Leif", IdentityKind.HumanEngineer, PUB_LEIF, ["ce-net"], "Founder", NOW_T)?
+    let alice = register_identity(mut st, "alice", "Alice", IdentityKind.HumanEngineer, PUB_ALICE, ["blood"], "Engineer", NOW_T)?
+
+    let same_sig = try {
+        record_work_proof(
+            mut st,
+            mk_wp(leif.did, alice.did, CID_DELIV_1, "escrow:dup-sig", "ce://market", SIG_CLIENT_1, SIG_CLIENT_1, PaidTier.Tier100To1k, 25000, AmountDisclosure.RedactedTierOnly, "Replayed identical signature", "ce://trana/thread/dup", NOW_T),
+        )?
+    }
+    if same_sig is .Err(e) {
+        assert(e == TrustError.ForgedCoSignature)
+    } else {
+        assert(false)
+    }
+
+    let bad_cid = try {
+        record_work_proof(
+            mut st,
+            mk_wp(leif.did, alice.did, "sha1:notblake3", "escrow:bad-cid", "ce://market", SIG_CLIENT_1, SIG_WORKER_1, PaidTier.Tier100To1k, 25000, AmountDisclosure.RedactedTierOnly, "Bad CID", "ce://trana/thread/cid", NOW_T),
+        )?
+    }
+    if bad_cid is .Err(e) {
+        assert(e == TrustError.InvalidCid)
+    } else {
+        assert(false)
+    }
+}
+
+test "06 privacy redaction hides payment amount unless explicitly consented" {
+    let st = new_trust_ledger_state()
+    let leif = register_identity(mut st, "leif", "Leif", IdentityKind.HumanEngineer, PUB_LEIF, ["ce-net"], "Founder", NOW_T)?
+    let alice = register_identity(mut st, "alice", "Alice", IdentityKind.HumanEngineer, PUB_ALICE, ["blood"], "Engineer", NOW_T)?
+
+    let redacted = record_work_proof(
+        mut st,
+        mk_wp(leif.did, alice.did, CID_DELIV_1, "escrow:priv-1", "ce://market", SIG_CLIENT_1, SIG_WORKER_1, PaidTier.Tier1kTo10k, 375000, AmountDisclosure.RedactedTierOnly, "Private settlement work proof", "ce://trana/thread/priv-1", NOW_T),
+    )?
+    assert(redacted.public_amount_display.contains("REDACTED"))
+    assert(redacted.public_amount_display.contains("VerifiedPaidTier"))
+    assert(!redacted.public_amount_display.contains("3750"))
+
+    let consented = record_work_proof(
+        mut st,
+        mk_wp(leif.did, alice.did, CID_DELIV_2, "escrow:pub-2", "ce://market", SIG_CLIENT_2, SIG_WORKER_2, PaidTier.Tier1kTo10k, 240050, AmountDisclosure.ConsentedPublicUsd, "Public bounty settlement", "ce://trana/thread/pub-2", NOW_T + 10),
+    )?
+    assert(consented.public_amount_display == "$2400.50 USD (consented)")
+}
+
+test "07 personalized trust who you know hop 1 and who you pay highest weight" {
+    let st = new_trust_ledger_state()
+    let leif = register_identity(mut st, "leif", "Leif", IdentityKind.HumanEngineer, PUB_LEIF, ["ce-net"], "Founder", NOW_T)?
+    let alice = register_identity(mut st, "alice", "Alice", IdentityKind.HumanEngineer, PUB_ALICE, ["blood"], "Engineer", NOW_T)?
+    let bob = register_identity(mut st, "bob", "Bob", IdentityKind.Designer, PUB_BOB, ["letterpress"], "Designer", NOW_T)?
+
+    let _v_bob = issue_vouch(mut st, leif.did, bob.did, 80, VouchRelation.DirectFriend, "Great visual craft", "ce://trana/thread/v-bob", NOW_T)?
+    let _wp_alice = record_work_proof(
+        mut st,
+        mk_wp(leif.did, alice.did, CID_DELIV_1, "escrow:paid-alice", "ce://market", SIG_CLIENT_1, SIG_WORKER_1, PaidTier.Tier1kTo10k, 500000, AmountDisclosure.RedactedTierOnly, "Shipped core Blood FFI", "ce://trana/thread/wp-alice", NOW_T),
+    )?
+
+    let s_bob = compute_personalized_trust(st, leif.did, bob.did)?
+    let s_alice = compute_personalized_trust(st, leif.did, alice.did)?
+    assert(s_bob.trust_hop == 1)
+    assert(s_bob.direct_vouch_score == 80)
+    assert(s_bob.direct_paid_score == 0)
+    assert(s_alice.trust_hop == 1)
+    assert(s_alice.direct_paid_score == 180)
+    assert(s_alice.total_score > s_bob.total_score)
+    assert(s_alice.verified_paid_count == 1)
+}
+
+test "08 transitive hop 2 trust via direct friend and trusted payer" {
+    let st = new_trust_ledger_state()
+    let leif = register_identity(mut st, "leif", "Leif", IdentityKind.HumanEngineer, PUB_LEIF, ["ce-net"], "Founder", NOW_T)?
+    let alice = register_identity(mut st, "alice", "Alice", IdentityKind.HumanEngineer, PUB_ALICE, ["blood"], "Engineer", NOW_T)?
+    let factory = register_identity(mut st, "shenzhen-cnc", "Shenzhen Precision CNC", IdentityKind.Factory, PUB_FACTORY, ["cnc", "pcb"], "5-axis CNC & SMT line", NOW_T)?
+
+    let _v1 = issue_vouch(mut st, leif.did, alice.did, 90, VouchRelation.Collaborated, "Trusted lead", "ce://trana/thread/v1", NOW_T)?
+    let _v2 = issue_vouch(mut st, alice.did, factory.did, 80, VouchRelation.Employer, "Zero-defect batch", "ce://trana/thread/v2", NOW_T)?
+    let _wp = record_work_proof(
+        mut st,
+        mk_wp(alice.did, factory.did, CID_DELIV_2, "escrow:cnc-batch-7", "ce://market", SIG_CLIENT_2, SIG_WORKER_2, PaidTier.Tier1kTo10k, 320000, AmountDisclosure.RedactedTierOnly, "50x anodized CNC enclosures", "ce://trana/thread/cnc-7", NOW_T),
+    )?
+
+    let score = compute_personalized_trust(st, leif.did, factory.did)?
+    assert(score.trust_hop == 2)
+    assert(score.direct_vouch_score == 0)
+    assert(score.hop2_vouch_score > 0)
+    assert(score.hop2_paid_score > 0)
+    assert(score.total_score == score.hop2_vouch_score + score.hop2_paid_score)
+    assert(!score.sybil_isolated)
+    assert(score.trust_paths.len() >= 2)
+}
+
+test "09 sybil ring resistance 100 unbacked strangers score zero" {
+    let st = new_trust_ledger_state()
+    let leif = register_identity(mut st, "leif", "Leif", IdentityKind.HumanEngineer, PUB_LEIF, ["ce-net"], "Founder", NOW_T)?
+    let sybil_boss = register_identity(mut st, "sybil-boss", "Sybil Ring Leader", IdentityKind.AutonomousAgent, PUB_STRANGER, ["spam"], "Fake high-rep account", NOW_T)?
+
+    for i in 0..100 {
+        let pk = sybil_pubkey(i)
+        let sock = register_identity(mut st, "sock-$i", "Sock $i", IdentityKind.AutonomousAgent, pk, ["bot"], "sockpuppet", NOW_T + i)?
+        let _v = issue_vouch(mut st, sock.did, sybil_boss.did, 100, VouchRelation.DirectFriend, "100% legit trust me", "ce://trana/thread/sybil", NOW_T + i)?
+    }
+
+    let score = compute_personalized_trust(st, leif.did, sybil_boss.did)?
+    assert(score.trust_hop == 0)
+    assert(score.total_score == 0)
+    assert(score.direct_vouch_score == 0)
+    assert(score.hop2_vouch_score == 0)
+    assert(score.sybil_isolated)
+    assert(score.trust_paths.len() == 0)
+}
+
+test "10 friends vs foes policy allows scoped direct grant for trusted hops" {
+    let st = new_trust_ledger_state()
+    let leif = register_identity(mut st, "leif", "Leif", IdentityKind.HumanEngineer, PUB_LEIF, ["ce-net"], "Founder", NOW_T)?
+    let alice = register_identity(mut st, "alice", "Alice", IdentityKind.HumanEngineer, PUB_ALICE, ["blood"], "Engineer", NOW_T)?
+    let _v = issue_vouch(mut st, leif.did, alice.did, 95, VouchRelation.DirectFriend, "Core teammate", "ce://trana/thread/friend", NOW_T)?
+
+    let dec = evaluate_sharing_policy(st, leif.did, alice.did, ShareAction.ScopedDirectGrant)?
+    assert(dec.allowed)
+    assert(dec.policy_tier == SharingPolicyTier.FriendScopedGrant)
+    assert(dec.trust_hop == 1)
+    assert(!dec.requires_escrow)
+    assert(dec.decision_cid.starts_with("b3:"))
+}
+
+test "11 friends vs foes policy blocks untrusted direct grant with escrow required" {
+    let st = new_trust_ledger_state()
+    let leif = register_identity(mut st, "leif", "Leif", IdentityKind.HumanEngineer, PUB_LEIF, ["ce-net"], "Founder", NOW_T)?
+    let stranger = register_identity(mut st, "stranger", "Unknown Contractor", IdentityKind.HumanEngineer, PUB_STRANGER, ["web"], "Unverified newcomer", NOW_T)?
+
+    let denied = try {
+        evaluate_sharing_policy(st, leif.did, stranger.did, ShareAction.ScopedDirectGrant)?
+    }
+    if denied is .Err(e) {
+        assert(e == TrustError.EscrowRequiredForUntrusted)
+    } else {
+        assert(false)
+    }
+
+    let escrow_ok = evaluate_sharing_policy(st, leif.did, stranger.did, ShareAction.EscrowBountyHire)?
+    assert(escrow_ok.allowed)
+    assert(escrow_ok.policy_tier == SharingPolicyTier.ZeroTrustEscrowOnly)
+    assert(escrow_ok.requires_escrow)
+    assert(escrow_ok.market_backend == "ce://market")
+    assert(escrow_ok.approve_uri == "ce://approve")
+
+    let read_ok = evaluate_sharing_policy(st, leif.did, stranger.did, ShareAction.ReadPublicProfile)?
+    assert(read_ok.allowed)
+    assert(read_ok.policy_tier == SharingPolicyTier.PublicReadOnly)
+}
+
+test "12 raw unscoped access always forbidden even for direct friends" {
+    let st = new_trust_ledger_state()
+    let leif = register_identity(mut st, "leif", "Leif", IdentityKind.HumanEngineer, PUB_LEIF, ["ce-net"], "Founder", NOW_T)?
+    let alice = register_identity(mut st, "alice", "Alice", IdentityKind.HumanEngineer, PUB_ALICE, ["blood"], "Engineer", NOW_T)?
+    let _v = issue_vouch(mut st, leif.did, alice.did, 100, VouchRelation.DirectFriend, "Best friend", "ce://trana/thread/bf", NOW_T)?
+
+    let raw_try = try {
+        evaluate_sharing_policy(st, leif.did, alice.did, ShareAction.RawUnscopedAccess)?
+    }
+    if raw_try is .Err(e) {
+        assert(e == TrustError.RawAccessForbidden)
+    } else {
+        assert(false)
+    }
+}
+
+test "13 hardware passkey locks enforced for pay sign legal external send delete" {
+    let st = new_trust_ledger_state()
+    let leif = register_identity(mut st, "leif", "Leif", IdentityKind.HumanEngineer, PUB_LEIF, ["ce-net"], "Founder", NOW_T)?
+    let alice = register_identity(mut st, "alice", "Alice", IdentityKind.HumanEngineer, PUB_ALICE, ["blood"], "Engineer", NOW_T)?
+    let _v = issue_vouch(mut st, leif.did, alice.did, 100, VouchRelation.DirectFriend, "Trusted", "ce://trana/thread/t", NOW_T)?
+
+    let p = try { evaluate_sharing_policy(st, leif.did, alice.did, ShareAction.PaySettlement)? }
+    if p is .Err(e) { assert(e == TrustError.PasskeyRequiredPay) } else { assert(false) }
+
+    let s = try { evaluate_sharing_policy(st, leif.did, alice.did, ShareAction.SignLegalContract)? }
+    if s is .Err(e) { assert(e == TrustError.PasskeyRequiredSignLegal) } else { assert(false) }
+
+    let x = try { evaluate_sharing_policy(st, leif.did, alice.did, ShareAction.ExternalSendMessage)? }
+    if x is .Err(e) { assert(e == TrustError.PasskeyRequiredExternalSend) } else { assert(false) }
+
+    let d = try { evaluate_sharing_policy(st, leif.did, alice.did, ShareAction.PermanentDeleteData)? }
+    if d is .Err(e) { assert(e == TrustError.PasskeyRequiredPermanentDelete) } else { assert(false) }
+}
+
+test "14 vouch revocation and identity revocation immediately zero transitive trust" {
+    let st = new_trust_ledger_state()
+    let leif = register_identity(mut st, "leif", "Leif", IdentityKind.HumanEngineer, PUB_LEIF, ["ce-net"], "Founder", NOW_T)?
+    let alice = register_identity(mut st, "alice", "Alice", IdentityKind.HumanEngineer, PUB_ALICE, ["blood"], "Engineer", NOW_T)?
+    let bob = register_identity(mut st, "bob", "Bob", IdentityKind.Designer, PUB_BOB, ["cad"], "Designer", NOW_T)?
+
+    let v1 = issue_vouch(mut st, leif.did, alice.did, 90, VouchRelation.DirectFriend, "Lead", "ce://trana/thread/1", NOW_T)?
+    let _v2 = issue_vouch(mut st, alice.did, bob.did, 80, VouchRelation.Collaborated, "Designer", "ce://trana/thread/2", NOW_T)?
+
+    let before = compute_personalized_trust(st, leif.did, bob.did)?
+    assert(before.trust_hop == 2)
+    assert(before.total_score > 0)
+
+    let bad_rev = try { revoke_vouch(mut st, v1.vouch_id, bob.did)? }
+    if bad_rev is .Err(e) { assert(e == TrustError.UnauthorizedAction) } else { assert(false) }
+
+    revoke_vouch(mut st, v1.vouch_id, leif.did)?
+    let after_vouch_rev = compute_personalized_trust(st, leif.did, bob.did)?
+    assert(after_vouch_rev.trust_hop == 0)
+    assert(after_vouch_rev.total_score == 0)
+
+    let _v3 = issue_vouch(mut st, leif.did, alice.did, 90, VouchRelation.DirectFriend, "Re-vouched", "ce://trana/thread/3", NOW_T + 5)?
+    assert(compute_personalized_trust(st, leif.did, alice.did)?.total_score == 90)
+    revoke_identity(mut st, alice.did)?
+    let after_id_rev = compute_personalized_trust(st, leif.did, alice.did)?
+    assert(after_id_rev.trust_hop == 0)
+    assert(after_id_rev.total_score == 0)
+}
+
+test "15 ed25519 attenuated auth chain caller to third party miniapp to trust and market" {
+    let st = new_trust_ledger_state()
+    let leif = register_identity(mut st, "leif", "Leif", IdentityKind.HumanEngineer, PUB_LEIF, ["ce-net"], "Founder", NOW_T)?
+    let miniapp = register_identity(mut st, "miniapp-hire", "Open Hire MiniApp", IdentityKind.Organization, PUB_MINIAPP, ["miniapp"], "Third-party WeChat-style mini-app", NOW_T)?
+    let alice = register_identity(mut st, "alice", "Alice", IdentityKind.HumanEngineer, PUB_ALICE, ["blood"], "Sub-agent", NOW_T)?
+
+    let root_g = issue_root_trust_grant(
+        mut st,
+        leif.did,
+        "app:open-hire-miniapp",
+        miniapp.did,
+        ["ce://trust", "ce://market", "ce://trana"],
+        [TrustCapRight.TrustRead, TrustCapRight.WorkProofVerify, TrustCapRight.TalentScout, TrustCapRight.MarketEscrowStage],
+        SIG_CLIENT_1,
+        3600,
+        NOW_T,
+    )?
+
+    let child_g = delegate_attenuated_grant(
+        mut st,
+        DelegateGrantInput {
+            parent_grant_id: root_g.grant_id.clone(),
+            caller_did: miniapp.did.clone(),
+            child_app_id: "app:open-hire-widget",
+            child_subject_did: alice.did.clone(),
+            allowed_uris: ["ce://trust", "ce://market"],
+            rights: [TrustCapRight.TrustRead, TrustCapRight.MarketEscrowStage],
+            ed25519_sig_hex: SIG_WORKER_1,
+            ttl_s: 900,
+            now_s: NOW_T + 10,
+        },
+    )?
+    assert(child_g.depth == 1)
+
+    let ok_trust = authorize_chained_call(st, child_g.grant_id, "ce://trust", TrustCapRight.TrustRead, NOW_T + 20)?
+    assert(ok_trust.allowed)
+    assert(ok_trust.chain_grant_ids.len() == 2)
+    assert(ok_trust.decision_cid.starts_with("b3:"))
+
+    let ok_market = authorize_chained_call(st, child_g.grant_id, "ce://market", TrustCapRight.MarketEscrowStage, NOW_T + 20)?
+    assert(ok_market.allowed)
+    assert(ok_market.target_uri == "ce://market")
+}
+
+test "16 attenuated auth chain blocks escalation and passkey pay lock" {
+    let st = new_trust_ledger_state()
+    let leif = register_identity(mut st, "leif", "Leif", IdentityKind.HumanEngineer, PUB_LEIF, ["ce-net"], "Founder", NOW_T)?
+    let miniapp = register_identity(mut st, "miniapp-hire", "Open Hire MiniApp", IdentityKind.Organization, PUB_MINIAPP, ["miniapp"], "MiniApp", NOW_T)?
+    let alice = register_identity(mut st, "alice", "Alice", IdentityKind.HumanEngineer, PUB_ALICE, ["blood"], "Sub-agent", NOW_T)?
+
+    let pay_root = try {
+        issue_root_trust_grant(mut st, leif.did, "app:rogue", miniapp.did, ["ce://market"], [TrustCapRight.PaySettlement], SIG_CLIENT_1, 600, NOW_T)?
+    }
+    if pay_root is .Err(e) { assert(e == TrustError.PasskeyRequiredPay) } else { assert(false) }
+
+    let root_g = issue_root_trust_grant(
+        mut st,
+        leif.did,
+        "app:open-hire-miniapp",
+        miniapp.did,
+        ["ce://trust"],
+        [TrustCapRight.TrustRead],
+        SIG_CLIENT_1,
+        1000,
+        NOW_T,
+    )?
+
+    let esc_uri = try {
+        delegate_attenuated_grant(
+            mut st,
+            DelegateGrantInput {
+                parent_grant_id: root_g.grant_id.clone(),
+                caller_did: miniapp.did.clone(),
+                child_app_id: "app:child",
+                child_subject_did: alice.did.clone(),
+                allowed_uris: ["ce://trust", "ce://market"],
+                rights: [TrustCapRight.TrustRead],
+                ed25519_sig_hex: SIG_WORKER_1,
+                ttl_s: 500,
+                now_s: NOW_T,
+            },
+        )?
+    }
+    if esc_uri is .Err(e) { assert(e == TrustError.EscalationDenied) } else { assert(false) }
+
+    let esc_right = try {
+        delegate_attenuated_grant(
+            mut st,
+            DelegateGrantInput {
+                parent_grant_id: root_g.grant_id.clone(),
+                caller_did: miniapp.did.clone(),
+                child_app_id: "app:child",
+                child_subject_did: alice.did.clone(),
+                allowed_uris: ["ce://trust"],
+                rights: [TrustCapRight.TrustVouchWrite],
+                ed25519_sig_hex: SIG_WORKER_1,
+                ttl_s: 500,
+                now_s: NOW_T,
+            },
+        )?
+    }
+    if esc_right is .Err(e) { assert(e == TrustError.EscalationDenied) } else { assert(false) }
+
+    let esc_ttl = try {
+        delegate_attenuated_grant(
+            mut st,
+            DelegateGrantInput {
+                parent_grant_id: root_g.grant_id.clone(),
+                caller_did: miniapp.did.clone(),
+                child_app_id: "app:child",
+                child_subject_did: alice.did.clone(),
+                allowed_uris: ["ce://trust"],
+                rights: [TrustCapRight.TrustRead],
+                ed25519_sig_hex: SIG_WORKER_1,
+                ttl_s: 5000,
+                now_s: NOW_T,
+            },
+        )?
+    }
+    if esc_ttl is .Err(e) { assert(e == TrustError.EscalationDenied) } else { assert(false) }
+
+    let pay_call = try {
+        authorize_chained_call(st, root_g.grant_id, "ce://trust", TrustCapRight.PaySettlement, NOW_T + 10)?
+    }
+    if pay_call is .Err(e) { assert(e == TrustError.PasskeyRequiredPay) } else { assert(false) }
+}
+
+test "17 revoking root grant cascades immediately across delegated miniapp chain" {
+    let st = new_trust_ledger_state()
+    let leif = register_identity(mut st, "leif", "Leif", IdentityKind.HumanEngineer, PUB_LEIF, ["ce-net"], "Founder", NOW_T)?
+    let miniapp = register_identity(mut st, "miniapp-hire", "Open Hire MiniApp", IdentityKind.Organization, PUB_MINIAPP, ["miniapp"], "MiniApp", NOW_T)?
+    let alice = register_identity(mut st, "alice", "Alice", IdentityKind.HumanEngineer, PUB_ALICE, ["blood"], "Sub-agent", NOW_T)?
+
+    let root_g = issue_root_trust_grant(mut st, leif.did, "app:miniapp", miniapp.did, ["ce://trust", "ce://market"], [TrustCapRight.TrustRead, TrustCapRight.MarketEscrowStage], SIG_CLIENT_1, 3600, NOW_T)?
+    let child_g = delegate_attenuated_grant(
+        mut st,
+        DelegateGrantInput {
+            parent_grant_id: root_g.grant_id.clone(),
+            caller_did: miniapp.did.clone(),
+            child_app_id: "app:widget",
+            child_subject_did: alice.did.clone(),
+            allowed_uris: ["ce://trust"],
+            rights: [TrustCapRight.TrustRead],
+            ed25519_sig_hex: SIG_WORKER_1,
+            ttl_s: 1800,
+            now_s: NOW_T,
+        },
+    )?
+
+    let ok = authorize_chained_call(st, child_g.grant_id, "ce://trust", TrustCapRight.TrustRead, NOW_T + 10)?
+    assert(ok.allowed)
+
+    revoke_trust_grant(mut st, root_g.grant_id, leif.did)?
+    let after = try {
+        authorize_chained_call(st, child_g.grant_id, "ce://trust", TrustCapRight.TrustRead, NOW_T + 15)?
+    }
+    if after is .Err(e) { assert(e == TrustError.RevokedGrant) } else { assert(false) }
+}
